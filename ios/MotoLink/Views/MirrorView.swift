@@ -6,7 +6,7 @@ struct BroadcastPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
         let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 80, height: 80))
         v.showsMicrophoneButton = false
-        // Use the extension's real bundle id; sideloading tools may rewrite it.
+
         if let url = Bundle.main.builtInPlugInsURL?.appendingPathComponent("MotoLinkBroadcast.appex"),
            let id = Bundle(url: url)?.bundleIdentifier {
             v.preferredExtension = id

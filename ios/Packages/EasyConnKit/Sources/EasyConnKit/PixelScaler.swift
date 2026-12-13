@@ -2,9 +2,6 @@ import Foundation
 import VideoToolbox
 import CoreVideo
 
-/// Turns a full-size screen buffer (ReplayKit: portrait, 1170x2532 and up) into a dash-sized frame on the
-/// GPU/scaler hardware: optional 90° rotation, then fit (letterbox) or fill (crop) into width x height.
-/// Small and allocation-free per frame, so it stays far inside a broadcast extension's ~50 MB budget.
 public final class PixelScaler {
     public enum Fit: String, CaseIterable, Sendable { case fit, fill }
     public enum Rotation: Sendable { case none, cw90, ccw90 }
@@ -65,7 +62,7 @@ public final class PixelScaler {
         guard let rotation else { return nil }
         VTSessionSetProperty(rotation, key: kVTPixelRotationPropertyKey_Rotation,
                              value: r == .cw90 ? kVTRotation_CW90 : kVTRotation_CCW90)
-        // Rotated buffer keeps the source format, with width/height swapped.
+
         let w = CVPixelBufferGetHeight(src), h = CVPixelBufferGetWidth(src)
         if rotPool == nil || rotSize.w != w || rotSize.h != h {
             rotPool = EasyConnSession.makePool(width: w, height: h, format: CVPixelBufferGetPixelFormatType(src))

@@ -8,7 +8,6 @@ public enum SessionState: Equatable {
     case failed(String)
 }
 
-/// What the dash told us about itself, for the UI.
 public struct DashInfo: Equatable {
     public var name: String = ""
     public var channel: String = ""
@@ -19,47 +18,37 @@ public struct DashInfo: Equatable {
 }
 
 public struct SessionConfig {
-    /// nil = work it out from the phone's Wi-Fi address and try the known defaults.
     public var bikeHost: String?
     public var probePort: UInt16 = 10930
     public var dataPort: UInt16 = 10920
     public var mediaCtrlPort: UInt16 = 10921
     public var pxcPort: UInt16 = 10922
-    /// Off only in tests (loopback).
+
     public var requireWifi = true
     public var fps = 15
     public var bitrate = 1_500_000
     public var keyIntervalSec: Double = 2
     public var identity = PhoneIdentity()
-    /// Portrait phone screen in pixels, reported to Zontes dashes in the APPSTATUS message.
+
     public var phoneScreen = (width: 1170, height: 2532)
     public var heartbeatInterval: TimeInterval = 2
-    /// Keep inviting the dash back (bike switched off and on, Wi-Fi blip) instead of giving up.
+
     public var autoReconnect = true
 
     public init() {}
 }
 
-/// The phone is the SERVER: it listens on 10920–10922, pokes the dash once on :10930, and the dash
-/// connects back and drives the handshake (RideScreen AA docs/01-REVERSE-ENGINEERING.md).
-///
-/// Two ways to feed video:
-///  - `source`: the session draws frames itself on a timer (dashboard mode), only redrawing when
-///    `FrameSource.needsRender` says the picture changed;
-///  - `pushFrame(_:)`: someone else (ReplayKit broadcast) hands in ready-sized pixel buffers. The last
-///    one is repeated while the screen is static, because the dash hangs up after ~9 s without a frame.
 public final class EasyConnSession {
-    /// `SessionState.failed` reason when iOS blocks local network access for the app.
     public static let localNetworkDenied = "LOCAL_NETWORK_DENIED"
 
     public var onLog: ((String) -> Void)?
     public var onState: ((SessionState) -> Void)?
     public var onDashInfo: ((DashInfo) -> Void)?
-    /// Called on the session queue once the dash has said what size it wants (external-frame mode).
+
     public var onCaptureSize: ((Int, Int) -> Void)?
-    /// true = hardware (VideoToolbox), false = the screen-off software encoder. Called on the encode queue.
+
     public var onEncoderChange: ((Bool) -> Void)?
-    /// Every access unit that goes to the dash, for an in-app preview. Called on the session queue.
+
     public var onAccessUnit: ((Data, Bool) -> Void)?
     public private(set) var state: SessionState = .idle
     public private(set) var dash = DashInfo()
@@ -75,7 +64,6 @@ public final class EasyConnSession {
     private var candidates = [String]()
     private var probeGeneration = 0
 
-    /// Only the address that accepted our probe (or its /24) may connect to the listening ports.
     private var trustedHost: String?
     private static let maxPeers = 8
 
@@ -83,9 +71,8 @@ public final class EasyConnSession {
     private var channel = ""
     private var carDataPeer: Peer?
 
-    // video (encodeQ owns everything below)
     private var encoder: VideoEncoder?
-    /// Testing / always-locked use: skip VideoToolbox and use the software encoder from the start.
+
     private var forceSoftware = false
     private var source: FrameSource?
     private let external: Bool
@@ -98,12 +85,12 @@ public final class EasyConnSession {
     private var encodeFailures = 0
     private var negW = 0, negH = 0
 
-    // frame hand-off (q owns these)
-    private var frames = [Data]()
+    private var frames = [Data]() { didSet { backlog.set(frames.count) } }
+    private let backlog = AtomicCount()
     private var sentFrames = 0
     private var awaitingKey = false
+    private var lastNetworkLine = ""
 
-    /// Dashboard mode: the session renders `source`.
     public init(config: SessionConfig = SessionConfig(), source: FrameSource = TestPatternSource()) throws {
         cfg = config
         self.source = source
@@ -111,7 +98,6 @@ public final class EasyConnSession {
         keys = try RsaKeys()
     }
 
-    /// Mirror mode: frames come from `pushFrame(_:)`.
     public init(externalFramesWith config: SessionConfig) throws {
         cfg = config
         source = nil
@@ -120,8 +106,6 @@ public final class EasyConnSession {
     }
 
     public func setSource(_ s: FrameSource) { encodeQ.async { self.source = s } }
-
-    // MARK: lifecycle
 
     public func start() throws {
         try q.sync {
@@ -157,10 +141,28 @@ public final class EasyConnSession {
     private func refreshNetwork() {
         wifi = LocalNetwork.wifi()
         candidates = LocalNetwork.probeCandidates(explicit: cfg.bikeHost, wifi: wifi)
+        let line: String
         if let w = wifi {
-            log("[NET] Wi-Fi \(w.interface) ip=\(w.ip) -> dash guess \(w.gatewayGuess); trying \(candidates)")
+            line = "[NET] Wi-Fi \(w.interface) ip=\(w.ip) -> dash guess \(w.gatewayGuess); trying \(candidates)"
         } else if cfg.requireWifi {
-            log("[NET] no Wi-Fi IPv4 address: join the bike's Wi-Fi first")
+            line = "[NET] no Wi-Fi IPv4 address: join the bike's Wi-Fi first"
+        } else {
+            line = ""
+        }
+        if !line.isEmpty && line != lastNetworkLine { log(line) }
+        lastNetworkLine = line
+    }
+
+    public func networkMayHaveChanged() {
+        q.async {
+            guard self.running, self.peers.isEmpty else { return }
+            switch self.state {
+            case .probing, .idle: break
+            default: return
+            }
+            self.probeGeneration += 1
+            self.refreshNetwork()
+            self.probe(attempt: 1, generation: self.probeGeneration)
         }
     }
 
@@ -182,12 +184,17 @@ public final class EasyConnSession {
         return p
     }
 
-    // MARK: probe (phone -> bike:10930)
-
-    /// Tries each candidate address; after a full round with no answer it keeps retrying slowly (bike may
-    /// still be booting) as long as auto-reconnect is on. A newer generation cancels older loops.
     private func probe(attempt: Int, generation: Int) {
-        guard running, generation == probeGeneration, !candidates.isEmpty else { return }
+        guard running, generation == probeGeneration else { return }
+        if candidates.isEmpty {
+            if case .probing = state {} else { setState(.probing) }
+            q.asyncAfter(deadline: .now() + 2) {
+                guard self.running, generation == self.probeGeneration else { return }
+                self.refreshNetwork()
+                self.probe(attempt: attempt, generation: generation)
+            }
+            return
+        }
         let host = candidates[(attempt - 1) % candidates.count]
         let quiet = attempt > candidates.count * 2
         if !quiet { log("[PROBE] #\(attempt) -> \(host):\(cfg.probePort)") }
@@ -208,7 +215,7 @@ public final class EasyConnSession {
                 return
             }
             if !quiet { log("[PROBE] \(host): \(why)") }
-            // iOS reports a refused Local Network permission as a DNS policy error (-65570).
+
             if why.contains("-65570") || why.contains("PolicyDenied") || why.contains("policy denied") {
                 log("[PROBE] blocked by iOS Local Network permission")
                 setState(.failed(EasyConnSession.localNetworkDenied))
@@ -253,8 +260,6 @@ public final class EasyConnSession {
         q.asyncAfter(deadline: .now() + 3) { finish(false, "timeout") }
     }
 
-    /// If the dash accepted the probe but never connects back (wrong local network permission, firewall),
-    /// probe again instead of sitting there.
     private func scheduleConnectBackWatchdog(generation: Int) {
         q.asyncAfter(deadline: .now() + 8) {
             guard self.running, generation == self.probeGeneration, self.peers.isEmpty else { return }
@@ -273,8 +278,6 @@ public final class EasyConnSession {
         refreshNetwork()
         probe(attempt: 1, generation: probeGeneration)
     }
-
-    // MARK: listeners / peers
 
     private enum Role { case pxc, media }
 
@@ -320,7 +323,7 @@ public final class EasyConnSession {
         }
         let peer = Peer(conn: conn, port: port, role: role)
         peers[ObjectIdentifier(peer)] = peer
-        probeGeneration += 1          // the dash is here: stop any probe loop
+        probeGeneration += 1
         log("[:\(port)] <<< dash connected from \(conn.endpoint)")
         if role == .pxc, state != .streaming { setState(.handshaking) }
         conn.stateUpdateHandler = { [weak self, weak peer] st in
@@ -334,12 +337,10 @@ public final class EasyConnSession {
         receive(peer)
     }
 
-    /// The dash connects back from the address we probed. Accept that host, or the same /24
-    /// (some dashes answer the probe on one address and connect from another on the same network).
     private func isTrusted(_ endpoint: NWEndpoint) -> Bool {
         guard let trusted = trustedHost, case let .hostPort(host, _) = endpoint else { return false }
         var remote = "\(host)"
-        if let pct = remote.firstIndex(of: "%") { remote = String(remote[..<pct]) }   // strip interface scope
+        if let pct = remote.firstIndex(of: "%") { remote = String(remote[..<pct]) }
         if remote.hasPrefix("::ffff:") { remote = String(remote.dropFirst(7)) }
         if remote == trusted { return true }
         let a = remote.split(separator: "."), b = trusted.split(separator: ".")
@@ -400,8 +401,6 @@ public final class EasyConnSession {
         send(PxcFrame(cmd: cmd, payload: payload).encoded(), to: peer)
     }
 
-    // MARK: PXC control plane
-
     private func startHeartbeat(_ peer: Peer) {
         peer.heartbeat?.cancel()
         let t = DispatchSource.makeTimerSource(queue: q)
@@ -448,7 +447,7 @@ public final class EasyConnSession {
             reply(PxcCmd.checkSnAck, to: peer)
             let result = try? JSONSerialization.data(withJSONObject: [
                 "isOk": true, "errCode": 0, "errMsg": "", "id": sn, "client_set": "easy_conn"] as [String: Any])
-            // Zontes dashes expect the result on the CAR_DATA socket, as the official app does.
+
             let target = (isZontes ? carDataPeer : nil) ?? peer
             reply(PxcCmd.checkSnResult, result ?? Data(), to: target)
         case PxcCmd.heartbeat:
@@ -456,13 +455,12 @@ public final class EasyConnSession {
         case PxcCmd.huTimeSync:
             reply(PxcCmd.huTimeSyncAck, huTimeSyncAck(request: f.payload), to: peer)
         case PxcCmd.huQueryTime:
-            // Zontes: an empty ack leaves the dash clock at 13:49; the OEM JSON sets the phone's time.
+
             let body = isZontes ? zontesQueryTimeReply() : Data()
             log("[\(peer.name)] QUERY_TIME -> 0x10451 \(body.isEmpty ? "empty" : "zontes time")")
             reply(PxcCmd.huQueryTime + 1, body, to: peer)
         default:
-            // The whole protocol acks with cmd+1; odd cmds are the dash's own acks. Without the ack
-            // the newer dashes never open the media ports (reference notes §7.2).
+
             if f.cmd & 1 == 0 {
                 reply(f.cmd + 1, to: peer)
                 log("[\(peer.name)] cmd=0x\(String(UInt32(bitPattern: f.cmd), radix: 16)) len=\(f.payload.count) → ack")
@@ -470,10 +468,8 @@ public final class EasyConnSession {
         }
     }
 
-    /// CLIENT_INFO channels of Zontes dashes: 125X/150X, 368, 125M, T350X.
     private var isZontes: Bool { ["21340", "21334", "21322", "34808"].contains(channel) }
 
-    /// Zontes dashes need the official app's "foreground" notice on CAR_DATA about once a second.
     private func startAppStatus(on peer: Peer) {
         let body = (try? JSONSerialization.data(withJSONObject: [
             "displayRotation": 0, "width": min(cfg.phoneScreen.width, cfg.phoneScreen.height),
@@ -489,8 +485,6 @@ public final class EasyConnSession {
             tick()
         }
     }
-
-    // MARK: media plane
 
     private func handleMedia(_ r: ReqBase, from peer: Peer) {
         switch r.cmdType {
@@ -515,8 +509,9 @@ public final class EasyConnSession {
             send(ReqBase(cmdType: ReqCmd.dataStartReply).encoded(), to: peer)
         case ReqCmd.dataNext:
             if frames.isEmpty { peer.waitingForFrame = true } else { sendFrame(frames.removeFirst(), to: peer) }
+            encodeQ.async { self.tickLocked() }
         case ReqCmd.touch:
-            break // the 125X/150X panel has no touch
+            break
         default:
             log("[\(peer.name)] media cmdType=\(r.cmdType) len=\(r.body.count)")
         }
@@ -530,11 +525,9 @@ public final class EasyConnSession {
         if sentFrames <= 2 || sentFrames % 900 == 0 { log("sent frame #\(sentFrames) (\(au.count) bytes)") }
     }
 
-    /// Lock-step pull: hand the frame to a waiting request, else queue it. If the dash falls behind,
-    /// drop the backlog and restart on a keyframe (dropping single P-frames would corrupt the picture).
     private func enqueue(_ au: Data, key: Bool) {
         if awaitingKey {
-            guard key else { return }          // never send a P-frame whose reference was dropped
+            guard key else { return }
             awaitingKey = false
         }
         if let waiting = peers.values.first(where: { $0.waitingForFrame }) {
@@ -549,8 +542,6 @@ public final class EasyConnSession {
         }
         frames.append(au)
     }
-
-    // MARK: video (encodeQ)
 
     private func makeEncoderLocked(software: Bool) -> VideoEncoder? {
         do {
@@ -567,7 +558,6 @@ public final class EasyConnSession {
         }
     }
 
-    /// Use (or stop using) the software encoder only. Safe to call any time.
     public func setForceSoftware(_ on: Bool) {
         encodeQ.async {
             self.forceSoftware = on
@@ -577,7 +567,6 @@ public final class EasyConnSession {
         }
     }
 
-    /// Call when the app goes to the background / the phone locks: switch before VideoToolbox starts failing.
     public func appDidEnterBackground() {
         encodeQ.async {
             guard self.timer != nil, !self.external, let cur = self.encoder, cur.isHardware else { return }
@@ -587,7 +576,6 @@ public final class EasyConnSession {
         }
     }
 
-    /// The app is in front again: go back from the software encoder to VideoToolbox.
     public func resumeHardware() {
         encodeQ.async {
             guard self.timer != nil, !self.forceSoftware, let cur = self.encoder, !cur.isHardware else { return }
@@ -640,29 +628,31 @@ public final class EasyConnSession {
         return pool
     }
 
-    /// External-frame mode: hand in a buffer already sized to the dash (see `onCaptureSize`).
-    /// Frames arriving faster than `cfg.fps` are skipped here, which is where mirror mode saves its battery.
     public func pushFrame(_ pb: CVPixelBuffer) {
         encodeQ.async {
             guard self.timer != nil else { return }
             let now = Date()
             self.lastBuffer = pb
             self.lastPushAt = now
+            guard self.backlog.value == 0 else { return }
             guard now.timeIntervalSince(self.lastEncodeAt) >= 0.9 / Double(max(self.cfg.fps, 1)) else { return }
             self.encodeLocked(pb, now: now)
         }
     }
 
     private func tickLocked() {
+        guard timer != nil, backlog.value == 0 else { return }
         let now = Date()
+        let gap = now.timeIntervalSince(lastEncodeAt)
+        let minGap = 0.9 / Double(max(cfg.fps, 1))
         if external {
-            // ReplayKit sends nothing while the screen is still: repeat the last picture ~5x/s so the
-            // dash keeps getting frames (it hangs up after ~9 s without one).
-            guard let pb = lastBuffer, now.timeIntervalSince(lastEncodeAt) >= 0.2 else { return }
+            guard let pb = lastBuffer else { return }
+            let fresh = lastPushAt > lastEncodeAt
+            guard (fresh && gap >= minGap) || gap >= 0.2 else { return }
             encodeLocked(pb, now: now)
             return
         }
-        guard let source, let pool else { return }
+        guard gap >= minGap, let source, let pool else { return }
         var pb = lastBuffer
         if pb == nil || source.needsRender(at: now) {
             var fresh: CVPixelBuffer?
@@ -681,7 +671,7 @@ public final class EasyConnSession {
         pts += Int64(600 / max(cfg.fps, 1))
         if status == noErr { encodeFailures = 0; return }
         encodeFailures += 1
-        // iOS takes the hardware encoder back when the app goes to the background / the phone locks.
+
         if !external && enc.isHardware {
             enc.invalidate()
             encoder = makeEncoderLocked(software: true)
@@ -690,7 +680,7 @@ public final class EasyConnSession {
             encodeFailures = 0
             return
         }
-        // Mirror (broadcast extension) or a software failure: rebuild the same kind.
+
         if encodeFailures == 1 || encodeFailures % 50 == 0 {
             let msg = "encoder error \(status) (#\(encodeFailures)) — rebuilding"
             q.async { self.log(msg) }
@@ -700,5 +690,22 @@ public final class EasyConnSession {
             enc.invalidate()
             encoder = makeEncoderLocked(software: !wasHardware)
         }
+    }
+}
+
+final class AtomicCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current = 0
+
+    func set(_ n: Int) {
+        lock.lock()
+        current = n
+        lock.unlock()
+    }
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
     }
 }

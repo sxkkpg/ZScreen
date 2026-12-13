@@ -5,17 +5,15 @@ import CoreVideo
 import UIKit
 import EasyConnKit
 
-/// Live values shown on the dashboard. Written on the main thread, read on the encoder queue.
 struct DashSnapshot: Equatable {
     var speedKmh = 0
     var hasFix = false
-    var heading: Double = -1          // degrees, -1 = unknown
+    var heading: Double = -1
     var tripKm: Double = 0
-    var battery = -1                  // percent, -1 = unknown
+    var battery = -1
     var maxKmh = 0
 }
 
-/// How the dashboard looks: a value copy of the relevant settings, safe to hand to the encoder queue.
 struct DashStyle {
     var background: CGColor
     var text: CGColor
@@ -53,9 +51,6 @@ struct DashStyle {
     }
 }
 
-/// Draws the dashboard sent to the bike (800x416 on the 125X/150X). It only redraws when something
-/// visible changes (speed, minute, heading sector, trip, battery, style); otherwise the session
-/// re-sends the previous frame, which keeps both the CPU and the encoder nearly idle.
 final class DashboardSource: FrameSource {
     private let lock = NSLock()
     private var snap = DashSnapshot()
@@ -78,8 +73,6 @@ final class DashboardSource: FrameSource {
         return (snap, style, styleVersion)
     }
 
-    // MARK: FrameSource
-
     func needsRender(at time: Date) -> Bool {
         let (s, st, v) = current()
         return key(s, st, v, time) != lastKey
@@ -94,13 +87,12 @@ final class DashboardSource: FrameSource {
                   snap: s, style: st, time: time)
     }
 
-    /// Still image of the dashboard for the in-app preview (same drawing code as the bike gets).
     static func previewImage(style: DashStyle, snap: DashSnapshot, size: CGSize = CGSize(width: 800, height: 416)) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { r in
             let ctx = r.cgContext
-            ctx.translateBy(x: 0, y: size.height)       // UIKit is top-left, the dash code is bottom-left
+            ctx.translateBy(x: 0, y: size.height)
             ctx.scaleBy(x: 1, y: -1)
             draw(ctx, width: size.width, height: size.height, snap: snap, style: style, time: Date())
         }
@@ -111,8 +103,6 @@ final class DashboardSource: FrameSource {
         let minute = Int(time.timeIntervalSince1970 / 60)
         return "\(v)|\(s.speedKmh)|\(s.hasFix)|\(sector)|\(Int(s.tripKm * 10))|\(s.battery)|\(s.maxKmh)|\(minute)"
     }
-
-    // MARK: drawing (CoreGraphics, origin bottom-left)
 
     private static func draw(_ ctx: CGContext, width w: CGFloat, height h: CGFloat,
                              snap s: DashSnapshot, style st: DashStyle, time: Date) {
@@ -186,7 +176,6 @@ final class DashboardSource: FrameSource {
         text(ctx, speed, size: size, color: color, x: (w - sw) / 2 - w * 0.04, y: a.minY + h * 0.24, font: st.font, weight: .heavy)
         text(ctx, unit, size: h * 0.09, color: st.secondary, x: (w + sw) / 2 - w * 0.02, y: a.minY + h * 0.26, font: st.font, weight: .semibold)
 
-        // one row along the top
         var parts = [String]()
         if st.showClock { parts.append(clock(time, st.clock24h)) }
         if st.showHeading { parts.append(heading(s.heading)) }
@@ -229,8 +218,6 @@ final class DashboardSource: FrameSource {
         }
         return out
     }
-
-    // MARK: helpers
 
     private static func displaySpeed(_ kmh: Int, _ unit: AppSettings.SpeedUnit) -> Int {
         unit == .kmh ? kmh : Int((Double(kmh) * 0.621371).rounded())

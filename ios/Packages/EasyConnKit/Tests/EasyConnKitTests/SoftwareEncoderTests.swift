@@ -5,8 +5,6 @@ import CoreVideo
 import VideoToolbox
 @testable import EasyConnKit
 
-/// The screen-off encoder must match tools/pcm_h264.py bit for bit (that one is verified with ffmpeg),
-/// and VideoToolbox's own decoder must accept its stream.
 final class SoftwareEncoderTests: XCTestCase {
     private func makeFrame(_ w: Int, _ h: Int, change: Bool = false) -> CVPixelBuffer {
         var pb: CVPixelBuffer?
@@ -62,7 +60,6 @@ final class SoftwareEncoderTests: XCTestCase {
         enc.onAccessUnit = { d, _ in aus.append(d) }
         for i in 0..<6 { enc.encode(makeFrame(w, h, change: i % 2 == 1), pts: .zero) }
 
-        // Split Annex-B into NAL units.
         func nals(_ d: Data) -> [Data] {
             let b = [UInt8](d)
             var starts = [Int]()

@@ -3,11 +3,9 @@ import CoreGraphics
 import CoreText
 import CoreVideo
 
-/// Anything that can paint one dashboard frame into a BGRA pixel buffer.
 public protocol FrameSource: AnyObject {
     func render(into pixelBuffer: CVPixelBuffer, at time: Date)
-    /// false = the picture would be identical to the last one: the session re-sends the previous buffer
-    /// (a near-empty P-frame) instead of drawing again, which is what keeps the CPU and battery idle.
+
     func needsRender(at time: Date) -> Bool
 }
 
@@ -31,7 +29,6 @@ public func makeBGRAContext(_ pb: CVPixelBuffer) -> (CGContext, UnsafeMutableRaw
     return (ctx, base)
 }
 
-/// Placeholder dashboard to prove the pipeline end to end: a clock, a frame counter and a moving bar.
 public final class TestPatternSource: FrameSource {
     private var frame = 0
     public init() {}

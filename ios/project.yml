@@ -1,4 +1,3 @@
-# XcodeGen spec: `xcodegen generate` makes MotoLink.xcodeproj (CI does this for you).
 name: MotoLink
 options:
   bundleIdPrefix: com.motolink
@@ -10,7 +9,7 @@ packages:
     path: Packages/EasyConnKit
 settings:
   base:
-    MARKETING_VERSION: "1.3.0"
+    MARKETING_VERSION: "1.4.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"

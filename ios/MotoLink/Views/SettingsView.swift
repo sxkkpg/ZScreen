@@ -4,19 +4,17 @@ import EasyConnKit
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @State private var scanning = false
-    @State private var confirmReset = false
 
     var body: some View {
         NavigationStack {
             Form {
-                look
                 connection
-                video
+                look
                 permissions
-                help
+                support
                 Section {
-                    Button(role: .destructive) { confirmReset = true } label: {
-                        IconLabel(title: model.t(.resetSettings), icon: "arrow.counterclockwise", color: .red)
+                    NavigationLink { AdvancedSettingsView() } label: {
+                        IconLabel(title: model.t(.advanced), icon: "slider.horizontal.3", color: .gray)
                     }
                 } footer: {
                     Text("\(AppInfo.name) \(AppInfo.version)")
@@ -32,13 +30,34 @@ struct SettingsView: View {
                 }
                 .environmentObject(model)
             }
-            .confirmationDialog(model.t(.resetConfirm), isPresented: $confirmReset, titleVisibility: .visible) {
-                Button(model.t(.resetSettings), role: .destructive) { model.resetSettings() }
-            }
         }
     }
 
-    // MARK: sections
+    private var connection: some View {
+        Section(model.t(.connection)) {
+            Button { scanning = true } label: {
+                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "qrcode.viewfinder", color: .orange)
+            }
+            .foregroundStyle(.primary)
+            if let qr = model.qr {
+                LabeledContent {
+                    Text(qr.ssid).foregroundStyle(.secondary)
+                } label: {
+                    IconLabel(title: model.t(.bikeWifi), icon: "wifi", color: .blue)
+                }
+                Button { model.copyPassword() } label: {
+                    IconLabel(title: model.t(.copyPassword), icon: "doc.on.doc", color: .gray)
+                }
+                .foregroundStyle(.primary)
+            }
+            Toggle(isOn: $model.settings.autoConnect) {
+                IconLabel(title: model.t(.autoConnect), icon: "bolt.horizontal.fill", color: .green)
+            }
+            Toggle(isOn: $model.settings.keepScreenOn) {
+                IconLabel(title: model.t(.keepScreenOn), icon: "sun.max.fill", color: .yellow)
+            }
+        }
+    }
 
     private var look: some View {
         Section {
@@ -71,57 +90,9 @@ struct SettingsView: View {
                 IconLabel(title: model.t(.appColor), icon: "paintpalette.fill", color: Color(hex: model.settings.appAccentHex))
             }
         } header: {
-            Text(model.t(.appearance))
+            Text(model.t(.lookSection))
         } footer: {
             Text(model.t(.appFontNote))
-        }
-    }
-
-    private var connection: some View {
-        Section(model.t(.connection)) {
-            Button { scanning = true } label: {
-                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "qrcode.viewfinder", color: .orange)
-            }
-            .foregroundStyle(.primary)
-            if let qr = model.qr {
-                LabeledContent {
-                    Text(qr.ssid).foregroundStyle(.secondary)
-                } label: {
-                    IconLabel(title: model.t(.bikeWifi), icon: "wifi", color: .blue)
-                }
-                Button { model.copyPassword() } label: {
-                    IconLabel(title: model.t(.copyPassword), icon: "doc.on.doc", color: .gray)
-                }
-                .foregroundStyle(.primary)
-            }
-            Toggle(isOn: $model.settings.autoConnect) {
-                IconLabel(title: model.t(.autoConnect), icon: "bolt.horizontal.fill", color: .green)
-            }
-            Toggle(isOn: $model.settings.keepScreenOn) {
-                IconLabel(title: model.t(.keepScreenOn), icon: "sun.max.fill", color: .yellow)
-            }
-            LabeledContent {
-                TextField(model.t(.bikeIPPlaceholder), text: $model.bikeHost)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-            } label: {
-                IconLabel(title: model.t(.bikeIP), icon: "network", color: .teal)
-            }
-        }
-    }
-
-    private var video: some View {
-        Section {
-            Stepper("\(model.t(.dashFps)): \(model.dashFps)", value: $model.dashFps, in: 5...30, step: 5)
-            Stepper("\(model.t(.dashKbps)): \(model.dashKbps)", value: $model.dashKbps, in: 400...3000, step: 200)
-            Stepper("\(model.t(.mirrorFps)): \(model.mirrorFps)", value: $model.mirrorFps, in: 10...30, step: 5)
-            Stepper("\(model.t(.mirrorKbps)): \(model.mirrorKbps)", value: $model.mirrorKbps, in: 800...4000, step: 250)
-            Stepper("\(model.t(.keyframe)): \(model.keyInterval)", value: $model.keyInterval, in: 1...4)
-            Toggle(model.t(.forceSoftware), isOn: $model.forceSoftware)
-        } header: {
-            Text(model.t(.video))
-        } footer: {
-            Text(model.t(.videoHint))
         }
     }
 
@@ -136,13 +107,10 @@ struct SettingsView: View {
         }
     }
 
-    private var help: some View {
-        Section(model.t(.help)) {
+    private var support: some View {
+        Section(model.t(.support)) {
             NavigationLink { HelpView() } label: {
                 IconLabel(title: model.t(.helpTitle), icon: "questionmark", color: .blue)
-            }
-            NavigationLink { LogView() } label: {
-                IconLabel(title: model.t(.log), icon: "doc.text.magnifyingglass", color: .gray)
             }
             Button { model.onboarded = false } label: {
                 IconLabel(title: model.t(.showOnboarding), icon: "sparkles", color: .purple)
@@ -151,6 +119,66 @@ struct SettingsView: View {
             NavigationLink { AboutView() } label: {
                 IconLabel(title: model.t(.about), icon: "info", color: .gray)
             }
+        }
+    }
+}
+
+struct AdvancedSettingsView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var confirmReset = false
+
+    var body: some View {
+        Form {
+            Section {
+                if model.usesRecommendedVideo {
+                    Label(model.t(.recommendedActive), systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Button { model.useRecommendedVideo() } label: {
+                        IconLabel(title: model.t(.recommendedVideo), icon: "wand.and.stars", color: .green)
+                    }
+                    .foregroundStyle(.primary)
+                }
+            } footer: {
+                Text(model.t(.advancedHint))
+            }
+
+            Section {
+                Stepper("\(model.t(.dashFps)): \(model.dashFps)", value: $model.dashFps, in: 5...30, step: 5)
+                Stepper("\(model.t(.dashKbps)): \(model.dashKbps)", value: $model.dashKbps, in: 400...3000, step: 200)
+                Stepper("\(model.t(.mirrorFps)): \(model.mirrorFps)", value: $model.mirrorFps, in: 10...30, step: 5)
+                Stepper("\(model.t(.mirrorKbps)): \(model.mirrorKbps)", value: $model.mirrorKbps, in: 800...4000, step: 250)
+                Stepper("\(model.t(.keyframe)): \(model.keyInterval)", value: $model.keyInterval, in: 1...4)
+                Toggle(model.t(.forceSoftware), isOn: $model.forceSoftware)
+            } header: {
+                Text(model.t(.video))
+            } footer: {
+                Text(model.t(.videoHint))
+            }
+
+            Section(model.t(.connection)) {
+                LabeledContent {
+                    TextField(model.t(.bikeIPPlaceholder), text: $model.bikeHost)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                } label: {
+                    IconLabel(title: model.t(.bikeIP), icon: "network", color: .teal)
+                }
+                NavigationLink { LogView() } label: {
+                    IconLabel(title: model.t(.log), icon: "doc.text.magnifyingglass", color: .gray)
+                }
+            }
+
+            Section {
+                Button(role: .destructive) { confirmReset = true } label: {
+                    IconLabel(title: model.t(.resetSettings), icon: "arrow.counterclockwise", color: .red)
+                }
+            }
+        }
+        .navigationTitle(model.t(.advanced))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(model.t(.resetConfirm), isPresented: $confirmReset, titleVisibility: .visible) {
+            Button(model.t(.resetSettings), role: .destructive) { model.resetSettings() }
         }
     }
 }

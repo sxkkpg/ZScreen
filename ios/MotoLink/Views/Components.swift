@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Rounded panel that follows light / dark mode.
 struct Panel<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -83,7 +82,6 @@ struct PermissionRow: View {
     }
 }
 
-/// Small banner at the bottom of the screen.
 struct ToastView: View {
     let text: String
 
@@ -99,7 +97,6 @@ struct ToastView: View {
     }
 }
 
-/// Status dot that breathes while something is in progress.
 struct StatusDot: View {
     let color: Color
     let active: Bool
@@ -123,7 +120,6 @@ struct StatusDot: View {
     }
 }
 
-/// Settings-style row label: a white SF Symbol on a coloured rounded square.
 struct IconLabel: View {
     let title: String
     let icon: String
@@ -142,7 +138,6 @@ struct IconLabel: View {
     }
 }
 
-/// Numbered step with a short explanation, used for in-app instructions.
 struct StepLine: View {
     let number: Int
     let text: String
@@ -163,7 +158,6 @@ struct StepLine: View {
 }
 
 extension View {
-    /// Applies the rider's font choice to the whole app (iOS 16.1+; earlier systems keep the default).
     @ViewBuilder
     func appFont(_ style: AppSettings.FontStyle) -> some View {
         if #available(iOS 16.1, *) {

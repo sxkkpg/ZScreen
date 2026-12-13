@@ -1,8 +1,6 @@
 import Foundation
 import EasyConnKit
 
-/// Settings shared by the app and the broadcast extension. Uses the App Group when the signing kept it,
-/// else each side falls back to its own defaults (mirror then runs with the default values).
 enum SharedSettings {
     static let appGroup = "group.com.motolink.app"
 
@@ -23,11 +21,29 @@ enum SharedSettings {
         return v == 0 ? def : v
     }
 
-    static var dashFps: Int { int(Key.dashFps, 10) }
-    static var dashKbps: Int { int(Key.dashKbps, 800) }
-    static var mirrorFps: Int { int(Key.mirrorFps, 15) }
-    static var mirrorKbps: Int { int(Key.mirrorKbps, 1500) }
-    static var keyInterval: Double { Double(int(Key.keyInterval, 2)) }
+    enum Recommended {
+        static let dashFps = 20, dashKbps = 1600, mirrorFps = 25, mirrorKbps = 2500, keyInterval = 1
+        static let profile = 2
+    }
+
+    static var dashFps: Int { int(Key.dashFps, Recommended.dashFps) }
+    static var dashKbps: Int { int(Key.dashKbps, Recommended.dashKbps) }
+    static var mirrorFps: Int { int(Key.mirrorFps, Recommended.mirrorFps) }
+    static var mirrorKbps: Int { int(Key.mirrorKbps, Recommended.mirrorKbps) }
+    static var keyInterval: Double { Double(int(Key.keyInterval, Recommended.keyInterval)) }
+
+    static func applyRecommended() {
+        store.set(Recommended.dashFps, forKey: Key.dashFps)
+        store.set(Recommended.dashKbps, forKey: Key.dashKbps)
+        store.set(Recommended.mirrorFps, forKey: Key.mirrorFps)
+        store.set(Recommended.mirrorKbps, forKey: Key.mirrorKbps)
+        store.set(Recommended.keyInterval, forKey: Key.keyInterval)
+        store.set(Recommended.profile, forKey: "videoProfile")
+    }
+
+    static func upgradeVideoProfile() {
+        if store.integer(forKey: "videoProfile") < Recommended.profile { applyRecommended() }
+    }
     static var fit: PixelScaler.Fit { PixelScaler.Fit(rawValue: store.string(forKey: Key.fit) ?? "") ?? .fit }
     static var flipRotation: Bool { store.bool(forKey: Key.flipRotation) }
     static var bikeHost: String? {
@@ -45,7 +61,6 @@ enum SharedSettings {
         return cfg
     }
 
-    // MARK: broadcast log (extension -> app), only when the App Group exists
     static var logURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
             .appendingPathComponent("broadcast.log")

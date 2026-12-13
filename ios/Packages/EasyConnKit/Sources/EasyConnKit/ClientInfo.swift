@@ -1,7 +1,5 @@
 import Foundation
 
-/// What we tell the dash about the phone. Defaults mirror the Android app's values, which are the
-/// ones verified against real dashes; whether a dash behaves differently for "iOS" is untested.
 public struct PhoneIdentity {
     public var packageName = "com.cfmoto.cfmotointernational"
     public var phoneType = "Android"
@@ -19,7 +17,6 @@ public struct PhoneIdentity {
         json(["phoneType": phoneType, "packageName": packageName])
     }
 
-    /// The 0x10011 reply to the dash's CLIENT_INFO.
     public func clientInfoReply(huid: String?, keys: RsaKeys) -> Data {
         let signed = huid.flatMap { try? keys.signHuid($0) } ?? ""
         return json([
@@ -47,8 +44,6 @@ public struct PhoneIdentity {
     }
 }
 
-/// Body of the 0x10601 reply: 16-byte header + "yyyy-MM-dd HH:mm:ss.SSS000000" (45 bytes).
-/// Echoing the dash's own stamp keeps its clock alone; only synthesize one when the request has none.
 public func huTimeSyncAck(request: Data, now: Date = Date()) -> Data {
     let text = String(data: request.dropFirst(16), encoding: .utf8) ?? ""
     let hasStamp = text.count >= 19 && !text.hasPrefix("1970") && text.first?.isNumber == true
@@ -61,8 +56,6 @@ public func huTimeSyncAck(request: Data, now: Date = Date()) -> Data {
     return out
 }
 
-/// Body of the 0x10451 reply to the dash's QUERY_TIME (0x10450), as the official Zontes Smart app sends it.
-/// An empty ack sets the Zontes 125X/150X cluster clock to 13:49 (RideScreen AA HuQueryTime.kt).
 public func zontesQueryTimeReply(now: Date = Date(), zone: TimeZone = .current) -> Data {
     let ms = Int64((now.timeIntervalSince1970 * 1000).rounded())
     let offsetMs = Int64(zone.secondsFromGMT(for: now)) * 1000

@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""
-MotoLink dash test — ทดสอบว่าเชื่อมกับจอ EasyConn/Carbit (Zontes 125X/150X ฯลฯ) และให้จอดึงภาพได้จริงไหม
-โดยใช้โน้ตบุ๊ก (Windows/Linux/macOS) แทนมือถือ ก่อนลงแอป iOS
-
-ขั้นตอนที่สคริปต์ทำ (โปรโตคอลตาม RideScreen AA / OpenCfMoto, AGPL-3.0):
-  1. เปิด TCP server ที่พอร์ต 10920, 10921, 10922 (ฝั่ง "มือถือ" เป็น server)
-  2. ส่ง probe ไปที่จอ :10930 แล้วรอจอต่อกลับมา
-  3. ตอบ handshake (CLIENT_INFO + RSA, CHECK_SN, heartbeat, APPSTATUS/เวลา สำหรับ Zontes)
-  4. จอขอขนาดภาพ (CONFIG_CAPTURE) แล้วดึงเฟรม H.264 ทีละเฟรม -> เราส่ง test pattern จาก ffmpeg
-  5. สรุปผลแต่ละขั้น + บันทึก log และ CLIENT_INFO ของจอไว้ในโฟลเดอร์เดียวกัน
-
-ต้องมี: Python 3.9+, `pip install cryptography`, และ ffmpeg อยู่ใน PATH
-"""
 from __future__ import annotations
 
 import argparse
@@ -31,10 +18,9 @@ from datetime import datetime
 try:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
-except ImportError:  # pragma: no cover
+except ImportError:
     sys.exit("ต้องติดตั้งก่อน: pip install cryptography")
 
-# ---------------------------------------------------------------- constants
 PORT_DATA, PORT_MEDIA_CTRL, PORT_PXC, PORT_PROBE = 10920, 10921, 10922, 10930
 
 CMD_CAR_CTRL, CMD_CAR_DATA = 0x10000, 0x20000
@@ -55,13 +41,11 @@ REQ_CONFIG_EXT, RLY_CONFIG_EXT = 96, 97
 REQ_DATA_START, RLY_DATA_START = 112, 113
 REQ_DATA_NEXT = 114
 
-# CLIENT_INFO "channel" ของจอ Zontes ที่ต้องการ APPSTATUS + เวลาแบบ OEM (125X/150X = 21340)
 ZONTES_CHANNELS = {"21340", "21334", "21322", "34808"}
 SPOOFED_PACKAGE = "com.cfmoto.cfmotointernational"
 DEFAULT_GATEWAYS = ["192.168.3.1", "192.168.0.1", "192.168.49.1", "192.168.4.1", "192.168.1.1"]
 
 
-# ---------------------------------------------------------------- logging
 class Log:
     def __init__(self, path: str | None):
         self.lock = threading.Lock()
@@ -77,7 +61,6 @@ class Log:
                 self.f.flush()
 
 
-# ---------------------------------------------------------------- framing
 def pxc_encode(cmd: int, payload: bytes = b"") -> bytes:
     total = 16 + len(payload)
     cmd32 = cmd & 0xFFFFFFFF
@@ -122,10 +105,7 @@ def req_read(sock: socket.socket) -> tuple[int, int, bytes] | None:
     return cmd_type, token, body
 
 
-# ---------------------------------------------------------------- RSA (Carbit RSAUtil)
 class RsaKeys:
-    """1024-bit RSA, X.509 SubjectPublicKeyInfo base64, HUID 'encrypted with the private key'
-    = PKCS#1 v1.5 type-1 padding of the raw bytes, no hash (Java Cipher RSA/ECB/PKCS1Padding + private key)."""
 
     def __init__(self) -> None:
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=1024)
@@ -146,9 +126,7 @@ class RsaKeys:
         return base64.b64encode(sig).decode()
 
 
-# ---------------------------------------------------------------- H.264 source (ffmpeg)
 class FfmpegSource:
-    """ffmpeg testsrc -> H.264 Baseline 3.1 Annex-B, split into access units (SPS/PPS before each IDR)."""
 
     def __init__(self, width: int, height: int, fps: int, bitrate_k: int, log: Log):
         self.width, self.height, self.fps, self.log = width, height, fps, log
@@ -174,7 +152,6 @@ class FfmpegSource:
             self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except OSError as e:
             raise RuntimeError(f"เปิด ffmpeg ไม่ได้: {e}")
-        # drawtext ต้องมี fontconfig; ถ้า ffmpeg build ไม่มี drawtext ให้ลองใหม่แบบไม่มีข้อความ
         time.sleep(0.4)
         if self.proc.poll() is not None:
             err = self.proc.stderr.read().decode(errors="replace").strip()
@@ -198,9 +175,8 @@ class FfmpegSource:
             nals, buf = split_annexb(buf)
             for nal in nals:
                 t = nal[0] & 0x1F
-                if t in (6, 9):          # SEI / AUD: จอที่ทดสอบกับ MediaCodec ไม่เคยเห็น
+                if t in (6, 9):
                     continue
-                # access unit ใหม่เริ่มที่ SPS/PPS หรือ slice ที่ first_mb_in_slice == 0 (บิตแรก = 1)
                 starts_new = t in (7, 8) or (t in (1, 5) and len(nal) > 1 and nal[1] & 0x80)
                 if starts_new and has_vcl:
                     self._put(b"".join(b"\x00\x00\x00\x01" + n for n in pending))
@@ -209,7 +185,6 @@ class FfmpegSource:
                 has_vcl = has_vcl or t in (1, 5)
 
     def _put(self, au: bytes) -> None:
-        # คุมจังหวะให้เท่า fps จริง (ffmpeg -re กับ lavfi บางเวอร์ชันไม่หน่วง)
         self.count = getattr(self, "count", 0) + 1
         if not hasattr(self, "t0"):
             self.t0 = time.monotonic()
@@ -219,12 +194,11 @@ class FfmpegSource:
         is_key = au[4] & 0x1F == 7
         if getattr(self, "awaiting_key", False):
             if not is_key:
-                return                   # อย่าส่ง P-frame ที่เฟรมอ้างอิงถูกทิ้งไปแล้ว
+                return
             self.awaiting_key = False
         try:
             self.frames.put_nowait(au)
         except queue.Full:
-            # จอตามไม่ทัน: ทิ้งเฟรมเก่าทั้งหมดแล้วรอ keyframe ถัดไป (ทิ้ง P-frame เดี่ยวๆ ภาพจะแตก)
             with self.frames.mutex:
                 self.frames.queue.clear()
             if is_key:
@@ -245,8 +219,6 @@ class FfmpegSource:
 
 
 class PcmSource:
-    """Screen-off path of the iOS app: raw frames -> PcmSkipEncoder (I_PCM + P_Skip). Lets you check on the
-    real bike that the dash also accepts the stream iOS sends while the phone is locked."""
 
     def __init__(self, width: int, height: int, fps: int, log: Log):
         from pcm_h264 import PcmSkipEncoder
@@ -258,7 +230,6 @@ class PcmSource:
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
             raise RuntimeError("ไม่เจอ ffmpeg ใน PATH")
-        # เปลี่ยนภาพแค่ 1 ครั้ง/วิ (เหมือนหน้าปัดตอนดับจอ) ที่เหลือเป็นเฟรม skip ขนาด ~10 ไบต์
         src = (f"testsrc2=size={width}x{height}:rate=1,"
                "drawtext=text='ZScreen PCM %{localtime\\:%H\\\\\\:%M\\\\\\:%S}':"
                "x=20:y=h*0.06:fontsize=h*0.14:fontcolor=white:box=1:boxcolor=black@0.6")
@@ -310,7 +281,6 @@ class PcmSource:
 
 
 def split_annexb(buf: bytearray) -> tuple[list[bytes], bytearray]:
-    """Return complete NAL units (without start codes); keep the trailing partial NAL in the buffer."""
     starts = []
     i, n = 0, len(buf)
     while i + 3 <= n:
@@ -331,7 +301,6 @@ def split_annexb(buf: bytearray) -> tuple[list[bytes], bytearray]:
     return nals, bytearray(buf[last:])
 
 
-# ---------------------------------------------------------------- the phone side
 class PhoneSession:
     def __init__(self, args: argparse.Namespace, log: Log):
         self.args, self.log = args, log
@@ -341,7 +310,7 @@ class PhoneSession:
         self.channel = ""
         self.car_data: socket.socket | None = None
         self.send_locks: dict[int, threading.Lock] = {}
-        self.capture = None            # (w, h)
+        self.capture = None
         self.source: FfmpegSource | PcmSource | None = None
         self.frames_sent = 0
         self.first_frame_at: float | None = None
@@ -351,7 +320,6 @@ class PhoneSession:
         self.extra_cmds: list[str] = []
         self.listeners: list[socket.socket] = []
 
-    # -- helpers
     def _send(self, sock: socket.socket, data: bytes) -> None:
         lock = self.send_locks.setdefault(id(sock), threading.Lock())
         with lock:
@@ -367,7 +335,6 @@ class PhoneSession:
     def is_zontes(self) -> bool:
         return self.channel in ZONTES_CHANNELS
 
-    # -- listeners
     def start_listeners(self) -> None:
         for port, role in ((PORT_PXC, "pxc"), (PORT_MEDIA_CTRL, "media"), (PORT_DATA, "media")):
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -396,7 +363,6 @@ class PhoneSession:
             target = self._pxc_loop if role == "pxc" else self._media_loop
             threading.Thread(target=target, args=(conn, port), daemon=True).start()
 
-    # -- probe
     def probe(self, hosts: list[str]) -> str | None:
         body = self._json({"phoneType": "Android", "packageName": SPOOFED_PACKAGE})
         for attempt in range(1, self.args.probe_rounds + 1):
@@ -418,7 +384,6 @@ class PhoneSession:
             time.sleep(1)
         return None
 
-    # -- control plane
     def _heartbeat(self, sock: socket.socket) -> None:
         while not self.stop.is_set():
             time.sleep(2)
@@ -464,7 +429,7 @@ class PhoneSession:
     def _time_sync_ack(req: bytes) -> bytes:
         text = req[16:].decode(errors="replace")
         if len(req) >= 45 and len(text) >= 19 and text[:1].isdigit() and not text.startswith("1970"):
-            return req                       # echo: ไม่ไปยุ่งนาฬิกาที่ถูกอยู่แล้ว
+            return req
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23] + "000000"
         return bytes(16) + stamp.encode()
 
@@ -535,7 +500,7 @@ class PhoneSession:
                     self.log(f"[{name}] QUERY_TIME -> 0x10451 {'zontes json' if reply else 'empty'}")
                     self._pxc(sock, CMD_HU_QUERY_TIME_ACK, reply)
                 elif cmd & 1:
-                    pass                      # การ ack ของจอเอง (0x10001+...) ไม่ต้องตอบ
+                    pass
                 else:
                     tag = f"0x{cmd:x}"
                     if tag not in self.extra_cmds:
@@ -556,7 +521,6 @@ class PhoneSession:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.client_info, f, ensure_ascii=False, indent=2)
 
-    # -- media plane
     def _media_loop(self, sock: socket.socket, port: int) -> None:
         name = f":{port}"
         self.steps["media_opened"] = True
@@ -645,7 +609,6 @@ class PhoneSession:
             self.source.stop()
 
 
-# ---------------------------------------------------------------- main
 def local_ipv4s() -> list[str]:
     ips = set()
     try:
@@ -707,7 +670,6 @@ def summary(sess: PhoneSession, log: Log) -> bool:
 
 
 def main() -> int:
-    # คอนโซล Windows ภาษาไทย (cp874) พิมพ์ ✅/🎉 ไม่ได้: แทนด้วย ? แทนที่จะ crash
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")

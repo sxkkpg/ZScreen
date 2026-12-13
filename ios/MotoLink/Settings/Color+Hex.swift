@@ -2,7 +2,6 @@ import SwiftUI
 import UIKit
 
 extension UIColor {
-    /// "#RRGGBB" or "RRGGBB". Anything else gives the fallback.
     convenience init(hex: String, fallback: UIColor = .systemOrange) {
         var s = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if s.hasPrefix("#") { s.removeFirst() }
@@ -28,7 +27,6 @@ extension Color {
     init(hex: String) { self.init(uiColor: UIColor(hex: hex)) }
 }
 
-/// Two-way binding between a hex string in settings and SwiftUI's ColorPicker.
 func hexBinding(_ source: Binding<String>) -> Binding<Color> {
     Binding<Color>(
         get: { Color(hex: source.wrappedValue) },

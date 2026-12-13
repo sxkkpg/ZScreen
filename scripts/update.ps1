@@ -1,5 +1,3 @@
-# Push local changes to GitHub. GitHub Actions then builds a new MotoLink.ipa.
-# Usage (PowerShell, in the repo folder):  .\scripts\update.ps1 "what changed"
 param([string]$Message = "Update")
 
 $ErrorActionPreference = "Stop"

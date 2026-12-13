@@ -2,7 +2,6 @@ import SwiftUI
 import AVFoundation
 import CoreMedia
 
-/// Shows, on the phone, exactly the H.264 the dash receives (decoded by AVSampleBufferDisplayLayer).
 final class DashPreviewRenderer {
     let layer = AVSampleBufferDisplayLayer()
     private var format: CMVideoFormatDescription?
@@ -22,7 +21,6 @@ final class DashPreviewRenderer {
         }
     }
 
-    /// Annex-B access unit from the session (any thread).
     func enqueue(_ au: Data, isKey: Bool) {
         guard enabled else { return }
         DispatchQueue.main.async { self.enqueueOnMain(au, isKey: isKey) }

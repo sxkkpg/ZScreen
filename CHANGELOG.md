@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+- Lower latency: frames are rendered and encoded when the dash asks for one, so nothing waits in a queue.
+- Speed reads 0 as soon as the bike stops: GPS jitter is filtered, and a lost fix drops to 0 after 2.5 s.
+  GPS now runs in navigation mode with no distance filter, so the number follows the bike more closely.
+- Tuned video defaults are applied automatically (dashboard 20 fps, keyframe every second). Manual
+  overrides moved to Settings › Advanced, with a one-tap "Use recommended".
+- Auto-connect: scanning the QR copies the Wi-Fi password and starts connecting; the app keeps looking
+  for the dash while there's no Wi-Fi yet and checks again when you come back to it.
+- The scanned pairing code (with the Wi-Fi password) is stored in the Keychain, device-only.
+- Settings regrouped: Connection, Look, Permissions, Support, Advanced.
+- New minimal icon and logo: a plain speed screen.
+- CI: actions pinned to commit SHAs, Node 24 versions, release name read from the project version.
+
 ## 1.3.0
 - Renamed (first MotoScreen, now ZScreen). The bundle id stays `com.motolink.app`, so it installs over older versions
   and keeps its settings. The release file is now `ZScreen.ipa`.

@@ -1,8 +1,6 @@
 import Foundation
 import SwiftUI
 
-/// Everything the rider can change, stored as one JSON blob. Unknown or missing keys fall back to
-/// defaults, so older saved settings keep working after an update.
 struct AppSettings: Codable, Equatable {
     enum Appearance: String, Codable, CaseIterable { case system, dark, light }
     enum Language: String, Codable, CaseIterable { case system, th, en }
@@ -10,12 +8,10 @@ struct AppSettings: Codable, Equatable {
     enum DashLayout: String, Codable, CaseIterable { case classic, bigSpeed, minimal }
     enum FontStyle: String, Codable, CaseIterable { case standard, rounded, mono, condensed }
 
-    // App
     var appearance: Appearance = .system
     var language: Language = .system
     var appAccentHex = "#F7931E"
 
-    // Dash look
     var theme = DashTheme.presets[0]
     var layout: DashLayout = .classic
     var fontStyle: FontStyle = .rounded
@@ -26,12 +22,11 @@ struct AppSettings: Codable, Equatable {
     var showTrip = true
     var showMax = true
     var showBattery = true
-    var speedAlert = 0                 // 0 = off, else km/h or mph depending on `unit`
-    var backgroundOpacity = 0.35       // how much of the background photo shows through
+    var speedAlert = 0
+    var backgroundOpacity = 0.35
     var hasBackgroundImage = false
-    var safeBottom = 0.14              // part of the panel hidden by the bike's own status strip
+    var safeBottom = 0.14
 
-    // Behaviour
     var autoConnect = true
     var keepScreenOn = false
     var dashWhenMirrorStops = true
@@ -82,7 +77,6 @@ struct AppSettings: Codable, Equatable {
     }
 }
 
-/// Colours of the picture sent to the bike.
 struct DashTheme: Codable, Equatable, Identifiable {
     var id: String
     var background: String

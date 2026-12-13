@@ -3,15 +3,13 @@ import VideoToolbox
 import CoreMedia
 import CoreVideo
 
-/// Hardware H.264, Baseline 3.1, no B-frames: what the dash decoders accept (RideScreen AA notes §5).
-/// Output is Annex-B with SPS/PPS prepended to every keyframe so the dash can start mid-stream.
 public final class H264Encoder {
     public let width: Int
     public let height: Int
     private var session: VTCompressionSession?
     public var onAccessUnit: ((Data, Bool) -> Void)?
     private var forceKey = true
-    // Errors that VideoToolbox reports in the output callback instead of the encode call.
+
     private let lock = NSLock()
     private var asyncError: OSStatus = noErr
     private var submitted = 0
@@ -21,8 +19,7 @@ public final class H264Encoder {
         self.width = width
         self.height = height
         var s: VTCompressionSession?
-        // Plain hardware encoder. (Low-latency rate control is skipped on purpose: it may ignore the
-        // Baseline profile request, and the dash decoders need Baseline.)
+
         let st = VTCompressionSessionCreate(
             allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
             encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil,
@@ -36,7 +33,7 @@ public final class H264Encoder {
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_3_1)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
-        // Hard cap at 1.5x average per second so a busy map never floods the dash's Wi-Fi.
+
         set(kVTCompressionPropertyKey_DataRateLimits, [bitrate * 3 / 16, 1] as CFArray)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
         set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, keyIntervalSec as CFNumber)
@@ -55,10 +52,8 @@ public final class H264Encoder {
         session = nil
     }
 
-    /// Next frame will be an IDR (with SPS/PPS).
     public func requestKeyFrame() { forceKey = true }
 
-    /// Returns the VideoToolbox status; non-zero after iOS takes the hardware encoder back (app in background).
     @discardableResult
     public func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) -> OSStatus {
         guard let session else { return kVTInvalidSessionErr }
@@ -68,7 +63,7 @@ public final class H264Encoder {
         submitted += 1
         lock.unlock()
         if pending != noErr { return pending }
-        if stalled { return kVTVideoEncoderNotAvailableNowErr }   // no output for 2 s: treat as lost
+        if stalled { return kVTVideoEncoderNotAvailableNowErr }
         var props: CFDictionary?
         if forceKey {
             props = [kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue] as CFDictionary
@@ -125,7 +120,7 @@ public final class H264Encoder {
             for k in 0..<n { nalLen = nalLen << 8 | Int(bytes[i + k]) }
             i += n
             guard nalLen > 0, i + nalLen <= length else { break }
-            // Drop SEI (type 6): VideoToolbox adds one, MediaCodec — the encoder the dashes were tested with — does not.
+
             if bytes[i] & 0x1f == 6 { i += nalLen; continue }
             out.append(contentsOf: start)
             out.append(UnsafeBufferPointer(rebasing: bytes[i..<i + nalLen]))

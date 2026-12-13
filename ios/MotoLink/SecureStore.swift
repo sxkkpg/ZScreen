@@ -1,8 +1,6 @@
 import Foundation
 import Security
 
-/// Small Keychain wrapper for the scanned pairing code (it holds the bike's Wi-Fi password).
-/// Items are device-only: not synced to iCloud and not restored onto another phone.
 enum SecureStore {
     private static let service = "ZScreen"
 

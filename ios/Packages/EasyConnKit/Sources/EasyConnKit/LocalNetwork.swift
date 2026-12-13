@@ -3,17 +3,15 @@ import Foundation
 import Darwin
 #endif
 
-/// What the phone's own Wi-Fi interface looks like, so we can find the dash instead of guessing its address.
 public enum LocalNetwork {
     public struct Wifi: Equatable {
         public var interface: String
         public var ip: String
         public var mask: String
-        /// Network address + 1: how every dash seen so far (and most routers) numbers its gateway.
+
         public var gatewayGuess: String
     }
 
-    /// The first IPv4 address on a Wi-Fi style interface (en0 on iPhones; en* on a Mac for tests).
     public static func wifi() -> Wifi? {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return nil }
@@ -35,9 +33,6 @@ public enum LocalNetwork {
 
     static func dotted(_ v: UInt32) -> String { "\((v >> 24) & 255).\((v >> 16) & 255).\((v >> 8) & 255).\(v & 255)" }
 
-    /// Addresses to try for the dash, most likely first: an address typed in by the rider, this network's .1,
-    /// then the defaults seen so far (192.168.3.1 reported on a Zontes 368 dash, plain AP 192.168.0.1,
-    /// Wi-Fi Direct group 192.168.49.1).
     public static func probeCandidates(explicit: String?, wifi: Wifi?) -> [String] {
         var out = [String]()
         for c in [explicit, wifi?.gatewayGuess, "192.168.3.1", "192.168.0.1", "192.168.49.1"] {

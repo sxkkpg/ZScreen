@@ -49,12 +49,12 @@ final class ProtocolTests: XCTestCase {
         let cc = CaptureConfig(body: body)!
         XCTAssertEqual(cc.width, 800); XCTAssertEqual(cc.height, 951)
         let (reply, w, h) = cc.reply()
-        XCTAssertEqual(w, 800); XCTAssertEqual(h, 944)   // matches the CFDL26 example in the notes
+        XCTAssertEqual(w, 800); XCTAssertEqual(h, 944)
         XCTAssertEqual(reply.count, 9)
         let r = [UInt8](reply)
         XCTAssertEqual(r.le32(at: 0), 2); XCTAssertEqual(r.le16(at: 4), 800); XCTAssertEqual(r.le16(at: 6), 944)
         var cc2 = cc; cc2.height = 386
-        XCTAssertEqual(cc2.reply().height, 384)          // CFDL16: 386 -> 384
+        XCTAssertEqual(cc2.reply().height, 384)
     }
 
     func testQrParse() {
@@ -69,17 +69,16 @@ final class ProtocolTests: XCTestCase {
 
     func testRsaSpkiParsesAndSignatureIsRawPkcs1Type1() throws {
         let keys = try RsaKeys()
-        // The SPKI we hand the dash must be importable as a public key by a standard parser.
+
         let der = Data(base64Encoded: keys.publicKeyBase64)!
-        XCTAssertEqual(der.count, 162)                       // 1024-bit RSA SPKI
+        XCTAssertEqual(der.count, 162)
         XCTAssertEqual(Array(der.prefix(4)), [0x30, 0x81, 0x9f, 0x30])
-        let pkcs1 = der.suffix(from: der.startIndex + 22)    // strip the SPKI header
+        let pkcs1 = der.suffix(from: der.startIndex + 22)
         var err: Unmanaged<CFError>?
         let imported = SecKeyCreateWithData(Data(pkcs1) as CFData, [
             kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary, &err)
         XCTAssertNotNil(imported, "\(String(describing: err))")
 
-        // "Encrypt with private key" = 00 01 FF..FF 00 <data> once the public operation is undone.
         let sig = Data(base64Encoded: try keys.signHuid("6GUVA2C00100055"))!
         let block = SecKeyCreateEncryptedData(keys.publicKey, .rsaEncryptionRaw, sig as CFData, &err) as Data?
         let b = [UInt8](block ?? Data())
@@ -131,7 +130,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Array(b.prefix(4)), [0, 0, 0, 1])
         var nals = [UInt8]()
         for i in 0..<(b.count - 4) where b[i] == 0 && b[i+1] == 0 && b[i+2] == 0 && b[i+3] == 1 { nals.append(b[i+4] & 0x1f) }
-        XCTAssertEqual(Array(nals.prefix(3)), [7, 8, 5])     // SPS, PPS, IDR
+        XCTAssertEqual(Array(nals.prefix(3)), [7, 8, 5])
         enc.invalidate()
     }
 }

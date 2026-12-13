@@ -45,7 +45,7 @@ struct RootView: View {
         }
         .onChange(of: tab) { t in
             model.mirrorTabOpen = (t == 1)
-            // Only one side can own ports 10920-10922: free them before a broadcast starts.
+
             if t == 1 && model.mode == .bike { model.stop() }
         }
         .onChange(of: phase) { p in model.scenePhaseChanged(p) }

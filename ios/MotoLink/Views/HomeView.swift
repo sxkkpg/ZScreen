@@ -44,8 +44,6 @@ struct HomeView: View {
         }
     }
 
-    // MARK: preview
-
     private var previewPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
@@ -69,7 +67,6 @@ struct HomeView: View {
                     DashPreviewView(renderer: model.preview)
                         .transition(.opacity)
                 } else {
-                    // Before streaming, show what the bike will get with the current look.
                     if let img = model.dashPreview {
                         Image(uiImage: img)
                             .resizable()
@@ -106,8 +103,6 @@ struct HomeView: View {
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
-
-    // MARK: controls
 
     private var isBusy: Bool {
         switch model.state {
@@ -162,8 +157,6 @@ struct HomeView: View {
             ? String(format: "%.1f mi", model.snapshot.tripKm * 0.621371)
             : String(format: "%.1f km", model.snapshot.tripKm)
     }
-
-    // MARK: setup
 
     private var setupPanel: some View {
         Panel {

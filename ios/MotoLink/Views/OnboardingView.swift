@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// First launch: what the app does, then every permission in one place.
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
     @State private var page = 0

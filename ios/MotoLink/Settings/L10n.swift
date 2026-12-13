@@ -1,21 +1,18 @@
 import Foundation
 
-/// In-app strings, Thai and English. Switching language takes effect immediately, no restart.
-/// To add a language: add a case to AppSettings.Language and a column here.
 enum L: String {
-    // tabs
     case tabHome, tabMirror, tabSettings
-    // home
+
     case connect, stop, demo, dim, resetTrip, tapToWake, previewHint, waitingFirstFrame
     case setupTitle, scanQR, rescan, step2Title, step3Title, doIt, copyPassword, openWifi, refreshIP
     case notOnWifi, speed, trip, encoder, sending, waitingGPS, hardware, screenOff
     case lockTipTitle, lockTipBody
-    // status
+
     case stIdle, stProbing, stProbingDemo, stWaiting, stHandshake, stStreaming, stStreamingDemo, stFailed
-    // mirror
+
     case mirrorTitle, mirrorBody, mirrorPicture, fitFit, fitFill, flipRotation, mirrorRotateHint
     case mirrorLimitTitle, mirrorLimitBody, mirrorFallback, mirrorFallbackHint, mirrorActive, mirrorInactive
-    // settings
+
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
@@ -26,16 +23,17 @@ enum L: String {
     case permissions, permCamera, permLocation, permNetwork, allow, openAppSettings
     case help, log, showOnboarding, about, version, sourceCode, credits, license, resetSettings, resetConfirm
     case presets, preview, done
-    // onboarding
+    case advanced, advancedHint, recommendedVideo, recommendedActive, support, lookSection
+
     case obTagline, obF1, obF2, obF3, obF4, obStart, obPermTitle, obPermBody, obNetDetail, obLocDetail, obCamDetail, obAllowAll, obDone
-    // dash picture (drawn on the bike)
+
     case dashWaitGPS, dashTrip, dashMax, dashBattery
-    // misc
-    case qrInvalid, qrSaved, passwordCopied, wifiDirectWarn
-    // scanner
+
+    case qrInvalid, qrSaved, qrSavedCopied, passwordCopied, wifiDirectWarn
+
     case scanTitle, scanHint, scanBrightness, scanZoom, scanFromPhoto, scanPaste, scanPastePlaceholder
     case scanNoCamera, scanNoQRInPhoto, cancel, ok, lnDenied, sampleValues
-    // hints and help
+
     case hintScanFirst, hintJoinWifi, hintProbingLong, hintWaitingLong, hintStreaming, hintDemo
     case helpTitle, helpLink, helpSubtitle, appFontNote, mirrorStep1, mirrorStep2, mirrorStep3
     case q1, a1, q2, a2, q3, a3, q4, a4, q5, a5, q6, a6, q7, a7, q8, a8
@@ -160,14 +158,20 @@ enum L: String {
         .bikeIPPlaceholder: ("เว้นว่าง = หาเอง", "Empty = automatic"),
         .keepScreenOn: ("ไม่ให้จอ iPhone ดับเอง", "Keep the iPhone screen on"),
         .video: ("ภาพและความลื่น", "Video"),
+        .advanced: ("ขั้นสูง", "Advanced"),
+        .advancedHint: ("ค่าทั้งหมดตั้งไว้ให้ดีที่สุดแล้ว ไม่ต้องแก้ก็ใช้ได้", "Everything here is already tuned. You don't need to change it."),
+        .recommendedVideo: ("ใช้ค่าแนะนำ", "Use recommended"),
+        .recommendedActive: ("กำลังใช้ค่าแนะนำ", "Using recommended settings"),
+        .support: ("ช่วยเหลือ", "Support"),
+        .lookSection: ("หน้าตา", "Look"),
         .dashFps: ("หน้าปัด fps", "Dashboard fps"),
         .dashKbps: ("หน้าปัด kbps", "Dashboard kbps"),
         .mirrorFps: ("Mirror fps", "Mirror fps"),
         .mirrorKbps: ("Mirror kbps", "Mirror kbps"),
         .keyframe: ("Keyframe ทุก (วินาที)", "Keyframe every (s)"),
         .forceSoftware: ("ใช้ encoder จอดับตลอด (ทดสอบ)", "Always use the screen-off encoder (test)"),
-        .videoHint: ("ภาพแตกให้ลด kbps กระตุกให้เพิ่ม fps ภาพเพี้ยนนานหลังสัญญาณสะดุดให้ตั้ง keyframe เป็น 1",
-                     "Blocky picture: lower kbps. Choppy: raise fps. Picture stays broken after a dropout: set keyframe to 1."),
+        .videoHint: ("แอปส่งภาพตามจังหวะที่จอรถขอ ภาพจึงสดที่สุดเสมอ ถ้าภาพแตกให้ลด kbps",
+                     "Frames are made the moment the bike asks, so the picture is always fresh. Blocky picture: lower kbps."),
         .permissions: ("สิทธิ์", "Permissions"),
         .permCamera: ("กล้อง (สแกน QR)", "Camera (QR scan)"),
         .permLocation: ("ตำแหน่ง (ความเร็ว, ทำงานตอนล็อกจอ)", "Location (speed, works when locked)"),
@@ -211,6 +215,7 @@ enum L: String {
         .qrInvalid: ("QR นี้ไม่ใช่ QR ของจอรถ", "This is not a bike pairing QR"),
         .qrSaved: ("บันทึก Wi-Fi รถแล้ว", "Bike Wi-Fi saved"),
         .passwordCopied: ("คัดลอกรหัสแล้ว", "Password copied"),
+        .qrSavedCopied: ("บันทึกแล้ว · คัดลอกรหัส Wi-Fi ให้แล้ว ไปต่อ Wi-Fi รถได้เลย", "Saved · Wi-Fi password copied, now join the bike Wi-Fi"),
         .scanTitle: ("สแกน QR บนจอรถ", "Scan the bike's QR"),
         .scanHint: ("เล็ง QR ให้อยู่ในกรอบ ถ้าภาพขาวจ้าหรือแสงสะท้อน เลื่อนแสงลง หรือถอยออกแล้วซูมเข้า แตะที่ภาพเพื่อโฟกัส",
                     "Keep the QR inside the frame. If it looks washed out or glares, lower the brightness, or step back and zoom in. Tap to focus."),
@@ -251,8 +256,8 @@ enum L: String {
         .a2: ("จอรถสว่างจนกล้องเห็นเป็นสีขาว เลื่อน แสงกล้อง ลง ถอยออกแล้วซูมเข้า แตะที่ QR เพื่อโฟกัส หรือถ่ายรูปจอแล้วใช้ปุ่ม จากรูป",
               "The dash is bright enough to wash out the camera. Lower Camera brightness, step back and zoom in, tap the QR to focus, or take a photo and use From photo."),
         .q3: ("ภาพกระตุกหรือแตก", "The picture stutters or breaks up"),
-        .a3: ("ภาพแตก ให้ลด kbps / ภาพกระตุก ให้เพิ่ม fps / ภาพเพี้ยนค้างหลังสัญญาณสะดุด ให้ตั้ง keyframe เป็น 1 อยู่ใน ตั้งค่า > ภาพและความลื่น",
-              "Blocky: lower kbps. Stuttering: raise fps. Stays broken after a dropout: set keyframe to 1. All in Settings > Video."),
+        .a3: ("แอปตั้งค่าที่ดีที่สุดไว้ให้แล้ว ถ้าภาพแตกให้ลด kbps ใน ตั้งค่า > ขั้นสูง หรือกด ใช้ค่าแนะนำ เพื่อกลับค่าเดิม ตอนล็อกจอภาพจะหนักขึ้นนิดหน่อย ถ้าอยากลื่นสุดให้เปิดจอค้างแล้วกดหรี่จอแทน",
+              "It's already tuned. Blocky: lower kbps in Settings > Advanced, or tap Use recommended to go back. With the phone locked the picture is heavier; for the smoothest result keep the screen on and dim it."),
         .q4: ("ล็อกจอแล้วภาพหยุด", "The picture stops when I lock the phone"),
         .a4: ("อนุญาตตำแหน่งให้แอป (ใช้ให้แอปทำงานเบื้องหลัง) อย่าปัดปิดแอปจากตัวสลับแอป และปิดโหมดประหยัดพลังงานระหว่างขี่ ถ้าใช้ Mirror อยู่ จอรถจะสลับเป็นหน้าปัดเอง",
               "Allow location (it keeps the app running), don't swipe the app away, and turn off Low Power Mode while riding. During Mirror the bike switches to the dashboard on its own."),
@@ -263,8 +268,8 @@ enum L: String {
         .a6: ("เป็นข้อจำกัดของ Apple ID ฟรี เสียบสายแล้วลงทับด้วย Sideloadly ใหม่ ข้อมูลในแอปยังอยู่",
               "That's the free Apple ID limit. Plug in and install again with Sideloadly; your settings stay."),
         .q7: ("แบตหมดเร็ว", "Battery drains fast"),
-        .a7: ("ล็อกจอหรือกด หรี่จอ ระหว่างขี่ ลด fps ของหน้าปัดเหลือ 5–10 และเสียบชาร์จจาก USB ของรถถ้ามี จอ iPhone กับ GPS คือส่วนที่กินแบตมากที่สุด",
-              "Lock or dim the phone while riding, drop dashboard fps to 5–10, and charge from the bike's USB if it has one. The iPhone screen and GPS use the most power."),
+        .a7: ("ล็อกจอหรือกด หรี่จอ ระหว่างขี่ และเสียบชาร์จจาก USB ของรถถ้ามี จอ iPhone กับ GPS คือส่วนที่กินแบตมากที่สุด",
+              "Lock or dim the phone while riding, and charge from the bike's USB if it has one. The iPhone screen and GPS use the most power."),
         .q8: ("ข้อมูลปลอดภัยไหม", "Is my data safe?"),
         .a8: ("แอปไม่ต่ออินเทอร์เน็ต ไม่มีบัญชีหรือการเก็บสถิติ รับการเชื่อมต่อจากจอรถตัวที่ตอบแอปเท่านั้น ข้อมูลทั้งหมดอยู่ในเครื่อง ลบแอปแล้วหายหมด",
               "The app never uses the Internet: no accounts, no analytics. It only accepts the bike that answered it. Everything stays on the phone and is gone when you delete the app."),

@@ -1,7 +1,6 @@
 import SwiftUI
 import PhotosUI
 
-/// Everything about the picture on the bike, with a live preview on top.
 struct DashDesignView: View {
     @EnvironmentObject var model: AppModel
     @State private var photo: PhotosPickerItem?

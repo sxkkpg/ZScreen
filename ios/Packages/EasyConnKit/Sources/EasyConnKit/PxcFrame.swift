@@ -7,8 +7,6 @@ public enum EasyConnError: Error, Equatable {
     case encoder(String)
 }
 
-/// 16-byte CmdBaseHead control frame (port 10922 and the 10930 probe), little-endian:
-/// cmd i32 | totalLen i32 (16 + payload) | magic i32 (cmd XOR totalLen) | reserved i32 | payload.
 public struct PxcFrame: Equatable {
     public var cmd: Int32
     public var payload: Data
@@ -51,7 +49,6 @@ public enum PxcCmd {
     public static let mdnsRespondAck: Int32 = 0x70000011
 }
 
-/// Incremental parser: feed arbitrary TCP chunks, get whole frames back.
 public struct PxcFrameParser {
     private var buffer = [UInt8]()
     public static let maxFrame: Int32 = 4 * 1024 * 1024

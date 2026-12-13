@@ -4,10 +4,6 @@ import PhotosUI
 import Vision
 import EasyConnKit
 
-// MARK: - Camera
-
-/// Camera for reading the QR on a bike's TFT. Bright screens overexpose easily, so the camera starts
-/// slightly darker than normal and the rider can pull the exposure down further, zoom, or tap to focus.
 final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputObjectsDelegate {
     enum Status { case starting, running, denied, unavailable }
 
@@ -25,7 +21,7 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
     private let queue = DispatchQueue(label: "motolink.scanner")
     private var device: AVCaptureDevice?
     private var delivered = false
-    /// Zoom factor the rider sees as "1x". On multi-camera iPhones the virtual device's 1.0 is the ultra-wide.
+
     private(set) var baseZoom: CGFloat = 1
 
     func start() {
@@ -57,7 +53,7 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
             if !session.isRunning { session.startRunning() }
             return
         }
-        // Virtual multi-camera devices switch to the ultra-wide (macro) lens when the phone is very close.
+
         let discovery = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera],
             mediaType: .video, position: .back)
@@ -136,7 +132,6 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
         DispatchQueue.main.async { self.torchOn = on }
     }
 
-    /// Focus and meter on a point given in device coordinates (0...1).
     func focus(at point: CGPoint) {
         queue.async {
             guard let cam = self.device, (try? cam.lockForConfiguration()) != nil else { return }
@@ -161,7 +156,6 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
         DispatchQueue.main.async { self.onCode?(code) }
     }
 
-    /// Reads a QR from a still image (a photo or screenshot of the bike's screen).
     static func decode(_ image: UIImage, completion: @escaping (String?) -> Void) {
         guard let cg = image.cgImage else { completion(nil); return }
         let request = VNDetectBarcodesRequest { req, _ in
@@ -178,8 +172,6 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
         }
     }
 }
-
-// MARK: - Preview layer
 
 struct CameraPreview: UIViewRepresentable {
     let camera: ScannerCamera
@@ -216,8 +208,6 @@ struct CameraPreview: UIViewRepresentable {
         }
     }
 }
-
-// MARK: - Scanner screen
 
 struct QRScannerView: View {
     @EnvironmentObject var model: AppModel
@@ -287,8 +277,6 @@ struct QRScannerView: View {
         }
         .statusBarHidden()
     }
-
-    // MARK: pieces
 
     private func mask(box: CGFloat) -> some View {
         ZStack {
@@ -421,8 +409,6 @@ struct QRScannerView: View {
         .padding(24)
     }
 
-    // MARK: actions
-
     private func showFocus(_ p: CGPoint) {
         withAnimation(.easeOut(duration: 0.2)) { focusPoint = p }
         Task { @MainActor in
@@ -465,28 +451,27 @@ struct QRScannerView: View {
     }
 }
 
-/// Four rounded corner brackets around the scan area.
 struct Corners: Shape {
     func path(in r: CGRect) -> Path {
         let len = min(r.width, r.height) * 0.16
         let rad: CGFloat = 22
         var p = Path()
-        // top-left
+
         p.move(to: CGPoint(x: r.minX, y: r.minY + len))
         p.addLine(to: CGPoint(x: r.minX, y: r.minY + rad))
         p.addQuadCurve(to: CGPoint(x: r.minX + rad, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
         p.addLine(to: CGPoint(x: r.minX + len, y: r.minY))
-        // top-right
+
         p.move(to: CGPoint(x: r.maxX - len, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX - rad, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + rad), control: CGPoint(x: r.maxX, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX, y: r.minY + len))
-        // bottom-right
+
         p.move(to: CGPoint(x: r.maxX, y: r.maxY - len))
         p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - rad))
         p.addQuadCurve(to: CGPoint(x: r.maxX - rad, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
         p.addLine(to: CGPoint(x: r.maxX - len, y: r.maxY))
-        // bottom-left
+
         p.move(to: CGPoint(x: r.minX + len, y: r.maxY))
         p.addLine(to: CGPoint(x: r.minX + rad, y: r.maxY))
         p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - rad), control: CGPoint(x: r.minX, y: r.maxY))

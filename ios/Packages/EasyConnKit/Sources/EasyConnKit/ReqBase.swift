@@ -1,7 +1,5 @@
 import Foundation
 
-/// 8-byte ReqBase media-plane header (ports 10921 and 10920), little-endian:
-/// cmdType i16 | cmdLen u16 | token i32 | body.
 public struct ReqBase: Equatable {
     public var cmdType: Int16
     public var token: Int32
@@ -55,7 +53,6 @@ public struct ReqBaseParser {
     }
 }
 
-/// REQ_RV_CONFIG_CAPTURE (16) body, as far as we use it.
 public struct CaptureConfig: Equatable {
     public var width: Int
     public var height: Int
@@ -73,7 +70,6 @@ public struct CaptureConfig: Equatable {
         supportExtend = b.count >= 30 ? b[29] : 0
     }
 
-    /// RLY_RV_CONFIG_CAPTURE (17): encoder i32 | width&~15 i16 | height&~15 i16 | ext u8.
     public func reply() -> (body: Data, width: Int, height: Int) {
         let w = width & ~15
         let h = height & ~15
@@ -86,8 +82,6 @@ public struct CaptureConfig: Equatable {
     }
 }
 
-/// Frame reply on the data socket (10920) is RAW, not ReqBase-wrapped: [size i32 LE][Annex-B access unit].
-/// The reference notes say this exact format is inferred, not fully confirmed on every dash.
 public func rawVideoFrame(_ accessUnit: Data) -> Data {
     var out = Data()
     out.appendLE(Int32(accessUnit.count))

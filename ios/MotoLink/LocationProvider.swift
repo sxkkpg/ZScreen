@@ -1,12 +1,13 @@
 import Foundation
 import CoreLocation
 import UIKit
+import EasyConnKit
 
-/// GPS speed / course / trip for the dashboard. While a session runs it also keeps the app alive in the
-/// background (UIBackgroundModes = location), which is what lets the phone lock while the dash keeps updating.
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var last: CLLocation?
+    private var filter = SpeedFilter()
+    private var staleTimer: Timer?
     private(set) var snapshot = DashSnapshot()
     var onUpdate: ((DashSnapshot) -> Void)?
     var onAuthorization: ((Bool) -> Void)?
@@ -15,8 +16,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.activityType = .automotiveNavigation
-        manager.desiredAccuracy = kCLLocationAccuracyBest   // "BestForNavigation" costs noticeably more battery
-        manager.distanceFilter = 3
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
@@ -32,7 +33,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     func start(background: Bool) {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         if background && authorized {
-            manager.allowsBackgroundLocationUpdates = true      // needs UIBackgroundModes: location
+            manager.allowsBackgroundLocationUpdates = true
             manager.showsBackgroundLocationIndicator = true
         }
         manager.startUpdatingLocation()
@@ -40,18 +41,32 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(batteryChanged),
                                                name: UIDevice.batteryLevelDidChangeNotification, object: nil)
         batteryChanged()
+        startStaleTimer()
     }
 
     func stop() {
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         NotificationCenter.default.removeObserver(self, name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        staleTimer?.invalidate()
+        staleTimer = nil
     }
 
     func resetTrip() {
         snapshot.tripKm = 0
         snapshot.maxKmh = 0
         onUpdate?(snapshot)
+    }
+
+    private func startStaleTimer() {
+        staleTimer?.invalidate()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, self.filter.expire(now: Date()) else { return }
+            self.snapshot.speedKmh = 0
+            self.onUpdate?(self.snapshot)
+        }
+        RunLoop.main.add(t, forMode: .common)
+        staleTimer = t
     }
 
     @objc private func batteryChanged() {
@@ -66,14 +81,15 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy < 50 {
+            guard loc.timestamp.timeIntervalSinceNow > -5 else { continue }
             snapshot.hasFix = true
-            let kmh = loc.speed >= 0 ? loc.speed * 3.6 : 0
-            snapshot.speedKmh = kmh < 3 ? 0 : Int(kmh.rounded())      // ignore GPS jitter when stopped
-            snapshot.maxKmh = max(snapshot.maxKmh, snapshot.speedKmh)
+            let kmh = filter.update(speed: loc.speed, accuracy: loc.speedAccuracy, at: Date())
+            snapshot.speedKmh = kmh
+            snapshot.maxKmh = max(snapshot.maxKmh, kmh)
             if loc.course >= 0 && kmh >= 5 { snapshot.heading = loc.course }
-            if let last, kmh >= 3 {
+            if let last, kmh > 0 {
                 let d = loc.distance(from: last)
-                if d < 500 { snapshot.tripKm += d / 1000 }            // skip jumps after a lost fix
+                if d < 500 { snapshot.tripKm += d / 1000 }
             }
             last = loc
         }
@@ -82,6 +98,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         snapshot.hasFix = false
+        snapshot.speedKmh = 0
         onUpdate?(snapshot)
     }
 }

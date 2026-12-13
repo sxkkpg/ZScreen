@@ -7,7 +7,8 @@
 - Makes no Internet requests. No analytics, no accounts, no tracking.
 
 ## Data on the phone
-- Bike Wi-Fi name and password (from the QR code) are stored in the app's local settings.
+- Bike Wi-Fi name and password (from the QR code) are stored in the iOS Keychain, on this device only
+  (not synced to iCloud, not restored to another phone).
 - Optional dashboard background photo is stored in the app's own folder.
 - Location is used for speed and heading on the dashboard and is not stored or sent anywhere.
 

@@ -1,8 +1,6 @@
 import Foundation
 import Security
 
-/// Mirrors the Carbit SDK's RSAUtil: a 1024-bit keypair, X.509 public key in CLIENT_INFO, and the
-/// bike's HUID "encrypted with the private key" (= PKCS#1 v1.5 type-1 padding of the raw bytes, no hash).
 public final class RsaKeys {
     private let privateKey: SecKey
     public let publicKey: SecKey
@@ -21,7 +19,6 @@ public final class RsaKeys {
         publicKey = pub
     }
 
-    /// Base64 SubjectPublicKeyInfo (what Java's PublicKey.getEncoded() produces).
     public var publicKeyBase64: String {
         var err: Unmanaged<CFError>?
         guard let pkcs1 = SecKeyCopyExternalRepresentation(publicKey, &err) as Data? else { return "" }

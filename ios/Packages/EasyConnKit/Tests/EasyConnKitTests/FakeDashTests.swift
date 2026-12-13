@@ -2,7 +2,6 @@ import XCTest
 import Network
 @testable import EasyConnKit
 
-/// Minimal blocking TCP client standing in for the dash.
 final class FakeClient {
     let conn: NWConnection
     private var buf = Data()
@@ -25,7 +24,6 @@ final class FakeClient {
     }
     func send(_ d: Data) { conn.send(content: d, completion: .contentProcessed { _ in }) }
 
-    /// Waits until `take` can pull a whole message out of the buffer.
     func read<T>(timeout: TimeInterval = 5, _ take: (inout Data) -> T?) -> T? {
         let end = Date().addingTimeInterval(timeout)
         lock.lock(); defer { lock.unlock() }
@@ -104,7 +102,6 @@ final class FakeDashTests: XCTestCase {
         wait(for: [waiting], timeout: 5)
         XCTAssertTrue(probeBody?.contains("com.cfmoto.cfmotointernational") == true)
 
-        // --- control plane on :10922, in the order the notes describe
         let ctrl = FakeClient(port: cfg.pxcPort)
         ctrl.send(PxcFrame(cmd: 0x10000).encoded())
         XCTAssertEqual(ctrl.pxcFrame()?.cmd, 0x10001)
@@ -123,9 +120,8 @@ final class FakeDashTests: XCTestCase {
         data.send(PxcFrame(cmd: 0x20000).encoded())
         XCTAssertEqual(data.pxcFrame()?.cmd, 0x20001)
 
-        // unknown even cmd (the CFDL26 burst) must be acked with cmd+1
         data.send(PxcFrame(cmd: 0x10780, payload: Data(#"{"log":"mdns success"}"#.utf8)).encoded())
-        // Zontes channel: the first frames on CAR_DATA may be APPSTATUS; skip those
+
         var got = [Int32]()
         data.send(PxcFrame(cmd: 0x103e0, payload: Data(#"{"client_set":"easy_conn","sn":"SN123"}"#.utf8)).encoded())
         while got.count < 3, let f = data.pxcFrame(timeout: 3) { if f.cmd != 0x20020 { got.append(f.cmd) } }
@@ -133,7 +129,6 @@ final class FakeDashTests: XCTestCase {
         XCTAssertTrue(got.contains(0x103e1), "CHECK_SN ack")
         XCTAssertTrue(got.contains(0x201c0), "CHECK_SN_RESULT on CAR_DATA for a Zontes channel")
 
-        // --- media plane
         let mctrl = FakeClient(port: cfg.mediaCtrlPort)
         var body = Data()
         body.appendLE(Int16(800)); body.appendLE(Int16(386)); body.appendLE(Int32(30)); body.appendLE(Int32(2))

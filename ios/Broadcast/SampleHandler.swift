@@ -4,21 +4,17 @@ import CoreMedia
 import ImageIO
 import EasyConnKit
 
-/// Broadcast Upload Extension: runs the whole EasyConn session itself, so the picture keeps flowing to the
-/// dash while you use Maps or any other app. iOS stops a broadcast when the phone locks.
 final class SampleHandler: RPBroadcastSampleHandler {
     private var session: EasyConnSession?
     private var scaler: PixelScaler?
     private let scalerLock = NSLock()
     private var flip = false
     private var fit: PixelScaler.Fit = .fit
-    /// ReplayKit delivers up to the screen's refresh rate (60–120 Hz). Skip frames before scaling them,
-    /// otherwise most of the GPU work is thrown away by the encoder's frame-rate cap anyway.
+
     private var minFrameInterval: CFTimeInterval = 1.0 / 15
     private var lastFrameAt: CFTimeInterval = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        // The app stops its own dashboard session when the Mirror tab opens, so ports 10920-10922 are free.
         flip = SharedSettings.flipRotation
         fit = SharedSettings.fit
         let cfg = SharedSettings.sessionConfig(fps: SharedSettings.mirrorFps, kbps: SharedSettings.mirrorKbps)
@@ -63,7 +59,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         scalerLock.lock()
         let scaler = self.scaler
         scalerLock.unlock()
-        guard let scaler else { return }          // dash has not asked for a size yet
+        guard let scaler else { return }
         let out = autoreleasepool { scaler.scale(pb, rotate: rotation(for: sampleBuffer)) }
         if let out {
             lastFrameAt = now
@@ -71,7 +67,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    /// ReplayKit always delivers portrait pixels and tags how the screen is really turned.
     private func rotation(for sample: CMSampleBuffer) -> PixelScaler.Rotation {
         guard let raw = CMGetAttachment(sample, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber,
               let o = CGImagePropertyOrientation(rawValue: raw.uint32Value) else { return .none }

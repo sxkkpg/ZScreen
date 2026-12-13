@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Short answers to the problems riders actually run into.
 struct HelpView: View {
     @EnvironmentObject var model: AppModel
     @State private var open: L?

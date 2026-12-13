@@ -9,13 +9,10 @@ import EasyConnKit
 final class AppModel: ObservableObject {
     enum Mode: Equatable { case off, bike, demo }
 
-    // settings
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
-    // pairing
     @Published private(set) var qr: QrData?
 
-    // live state
     @Published private(set) var mode: Mode = .off
     @Published private(set) var state: SessionState = .idle { didSet { stateChanged(from: oldValue) } }
     @Published private(set) var dash = DashInfo()
@@ -28,16 +25,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var logs: [String] = []
     @Published var dimmed = false
     @Published var toast: String?
-    /// Rendered off the main thread whenever the look or the live values change.
+
     @Published private(set) var dashPreview: UIImage?
 
-    // onboarding / permissions
     @Published var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
     @Published private(set) var cameraOK = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     @Published private(set) var locationOK = false
     @Published private(set) var localNetworkAsked = UserDefaults.standard.bool(forKey: "lnAsked")
 
-    // video settings shared with the broadcast extension
     @Published var dashFps: Int { didSet { SharedSettings.store.set(dashFps, forKey: SharedSettings.Key.dashFps) } }
     @Published var dashKbps: Int { didSet { SharedSettings.store.set(dashKbps, forKey: SharedSettings.Key.dashKbps) } }
     @Published var mirrorFps: Int { didSet { SharedSettings.store.set(mirrorFps, forKey: SharedSettings.Key.mirrorFps) } }
@@ -47,7 +42,6 @@ final class AppModel: ObservableObject {
     @Published var flipRotation: Bool { didSet { SharedSettings.store.set(flipRotation, forKey: SharedSettings.Key.flipRotation) } }
     @Published var bikeHost: String {
         didSet {
-            // Assigning inside didSet does not re-run the observer, so clean and save in one go.
             let clean = Self.sanitizeHost(bikeHost)
             if clean != bikeHost { bikeHost = clean }
             SharedSettings.store.set(clean, forKey: SharedSettings.Key.bikeHost)
@@ -73,11 +67,11 @@ final class AppModel: ObservableObject {
     private var backgroundImage: CGImage?
     private var inBackground = false
     private let logFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f }()
-    /// Set while the Mirror tab is open, so a broadcast that starts then is ours.
+
     var mirrorTabOpen = false {
         didSet {
             if mirrorTabOpen { armMirrorFallback() }
-            else if !UIScreen.main.isCaptured { disarmMirrorFallback() }   // don't keep GPS running for nothing
+            else if !UIScreen.main.isCaptured { disarmMirrorFallback() }
         }
     }
     private var previewTask: Task<Void, Never>?
@@ -91,6 +85,7 @@ final class AppModel: ObservableObject {
     init() {
         let s = AppSettings.load()
         settings = s
+        SharedSettings.upgradeVideoProfile()
         dashFps = SharedSettings.dashFps
         dashKbps = SharedSettings.dashKbps
         mirrorFps = SharedSettings.mirrorFps
@@ -104,7 +99,7 @@ final class AppModel: ObservableObject {
         let img = s.hasBackgroundImage ? BackgroundImageStore.load() : nil
         backgroundImage = img
         dashboard = DashboardSource(style: DashStyle(settings: s, image: img))
-        // Pairing code lives in the Keychain; move it over from older versions that kept it in UserDefaults.
+
         if let legacy = UserDefaults.standard.string(forKey: "qrRaw") {
             if SecureStore.set(legacy, for: "qrRaw") { UserDefaults.standard.removeObject(forKey: "qrRaw") }
         }
@@ -132,8 +127,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: settings
-
     private func settingsChanged(from old: AppSettings) {
         settings.save()
         if old.hasBackgroundImage != settings.hasBackgroundImage {
@@ -148,7 +141,6 @@ final class AppModel: ObservableObject {
 
     var dashStyle: DashStyle { DashStyle(settings: settings, image: backgroundImage) }
 
-    /// Re-render the preview image shortly after the last change (colour pickers fire many updates).
     func schedulePreview() {
         previewTask?.cancel()
         let style = dashStyle
@@ -165,7 +157,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Without a GPS fix the preview uses typical riding values, so the layout is visible.
     static func previewSnapshot(_ live: DashSnapshot) -> DashSnapshot {
         guard !live.hasFix else { return live }
         var s = live
@@ -182,7 +173,6 @@ final class AppModel: ObservableObject {
 
     private var stateSince = Date()
 
-    /// One line of advice under the status, depending on what is happening and for how long.
     func statusHint(now: Date = Date()) -> String? {
         let elapsed = now.timeIntervalSince(stateSince)
         switch state {
@@ -226,15 +216,28 @@ final class AppModel: ObservableObject {
     func resetSettings() {
         settings = AppSettings()
         setBackgroundImage(nil)
-        dashFps = 10; dashKbps = 800; mirrorFps = 15; mirrorKbps = 1500; keyInterval = 2
-        fit = PixelScaler.Fit.fit.rawValue; flipRotation = false; bikeHost = ""; forceSoftware = false
+        useRecommendedVideo()
+        fit = PixelScaler.Fit.fit.rawValue; flipRotation = false; bikeHost = ""
+    }
+
+    func useRecommendedVideo() {
+        typealias R = SharedSettings.Recommended
+        dashFps = R.dashFps; dashKbps = R.dashKbps
+        mirrorFps = R.mirrorFps; mirrorKbps = R.mirrorKbps
+        keyInterval = R.keyInterval
+        forceSoftware = false
+        SharedSettings.store.set(R.profile, forKey: "videoProfile")
+    }
+
+    var usesRecommendedVideo: Bool {
+        typealias R = SharedSettings.Recommended
+        return dashFps == R.dashFps && dashKbps == R.dashKbps && mirrorFps == R.mirrorFps
+            && mirrorKbps == R.mirrorKbps && keyInterval == R.keyInterval && !forceSoftware
     }
 
     private static func sanitizeHost(_ s: String) -> String {
         String(s.filter { $0.isNumber || $0 == "." }.prefix(15))
     }
-
-    // MARK: permissions
 
     func requestCamera() {
         AVCaptureDevice.requestAccess(for: .video) { ok in Task { @MainActor in self.cameraOK = ok } }
@@ -242,7 +245,6 @@ final class AppModel: ObservableObject {
 
     func requestLocation() { location.requestAuthorization() }
 
-    /// iOS has no direct API for the Local Network prompt: browsing for the dash's Bonjour service shows it.
     func requestLocalNetwork() {
         let b = NWBrowser(for: .bonjour(type: "_EasyConn._tcp", domain: nil), using: .tcp)
         b.stateUpdateHandler = { _ in }
@@ -258,7 +260,6 @@ final class AppModel: ObservableObject {
     }
 
     func requestAll() {
-        // One prompt at a time: iOS may drop a request that arrives while another alert is up.
         Task { @MainActor in
             requestLocalNetwork()
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -268,31 +269,30 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: pairing / network
-
     func handleScanned(_ raw: String) {
         guard raw.count < 2048, let parsed = QrData.parse(raw) else {
             showToast(t(.qrInvalid))
-            log("QR rejected (not an EasyConn pairing code)")      // never log the content: it may hold a password
+            log("QR rejected (not an EasyConn pairing code)")
             return
         }
         qr = parsed
         if SecureStore.set(raw, for: "qrRaw") {
             UserDefaults.standard.removeObject(forKey: "qrRaw")
         } else {
-            UserDefaults.standard.set(raw, forKey: "qrRaw")   // fallback so pairing still survives a relaunch
+            UserDefaults.standard.set(raw, forKey: "qrRaw")
         }
-        showToast(t(.qrSaved))
+        copyPassword(toast: t(.qrSavedCopied))
+        if settings.autoConnect, mode == .off, !UIScreen.main.isCaptured { startBike() }
         log("QR saved: Wi-Fi \(parsed.ssid), modelId \(parsed.modelId ?? "-")")
         if parsed.supportsP2p && !parsed.supportsAp { log(t(.wifiDirectWarn)) }
     }
 
-    func copyPassword() {
+    func copyPassword(toast: String? = nil) {
         guard let pwd = qr?.pwd else { return }
-        // Expire from the clipboard after two minutes so the password doesn't linger.
+
         UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: pwd]],
                                       options: [.expirationDate: Date().addingTimeInterval(120)])
-        showToast(t(.passwordCopied))
+        showToast(toast ?? t(.passwordCopied))
     }
 
     func openWifiSettings() {
@@ -314,8 +314,6 @@ final class AppModel: ObservableObject {
             if self?.toast == text { self?.toast = nil }
         }
     }
-
-    // MARK: sessions
 
     func startBike() { start(.bike) }
     func startDemo() { start(.demo) }
@@ -399,7 +397,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Brightness 0 plus a black overlay: the panel draws almost nothing while the app stays in front.
     func toggleDim() {
         if dimmed {
             UIScreen.main.brightness = savedBrightness
@@ -410,16 +407,12 @@ final class AppModel: ObservableObject {
         dimmed.toggle()
     }
 
-    // MARK: Mirror -> dashboard when the phone locks
-
-    /// Keep the app alive (location) while a broadcast may run, so that when iOS ends it on lock we can
-    /// put the dashboard on the bike instead of leaving it blank.
     private func armMirrorFallback() {
         guard settings.dashWhenMirrorStops, location.authorized, qr != nil || !bikeHost.isEmpty else { return }
         mirrorArmed = true
         location.start(background: true)
         captureWatch?.invalidate()
-        // Backup for the notification, which is not always delivered to a background app.
+
         captureWatch = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.captureChanged() }
         }
@@ -436,14 +429,13 @@ final class AppModel: ObservableObject {
         guard now != screenCaptured else { return }
         screenCaptured = now
         if now {
-            // A broadcast started: it needs the ports.
             if mode == .bike { stop() }
             log("screen sharing started")
         } else {
             log("screen sharing ended")
             guard mirrorArmed, settings.dashWhenMirrorStops, mode == .off else { return }
             Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 2_000_000_000)   // let the extension release the ports
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard let self, self.mode == .off, !UIScreen.main.isCaptured else { return }
                 self.log("switching the bike to the dashboard")
                 self.startBike()
@@ -452,8 +444,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: app lifecycle
-
     func scenePhaseChanged(_ phase: ScenePhase) {
         switch phase {
         case .active:
@@ -461,6 +451,7 @@ final class AppModel: ObservableObject {
             refreshNetwork()
             preview.enabled = true
             session?.resumeHardware()
+            if mode == .bike { session?.networkMayHaveChanged() }
             if mode != .off { startStats() }
             snapshot = location.snapshot
             if !mirrorTabOpen && !UIScreen.main.isCaptured && mode == .off { disarmMirrorFallback() }
@@ -469,16 +460,14 @@ final class AppModel: ObservableObject {
             }
         case .background:
             inBackground = true
-            if dimmed { toggleDim() }               // never leave the phone stuck at zero brightness
-            preview.enabled = false                 // nobody can see it: skip the decode
+            if dimmed { toggleDim() }
+            preview.enabled = false
             statsTimer?.invalidate(); statsTimer = nil
-            session?.appDidEnterBackground()        // keep streaming with the screen-off encoder
+            session?.appDidEnterBackground()
         default:
             break
         }
     }
-
-    // MARK: log
 
     func log(_ s: String) {
         logs.append("\(logFmt.string(from: Date())) \(s)")
@@ -516,14 +505,12 @@ final class AppModel: ObservableObject {
     }
 }
 
-/// The dashboard background photo, kept as a small JPEG in Application Support.
 enum BackgroundImageStore {
     private static var url: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("dash-background.jpg")
     }
 
-    /// Scales to cover 800x416 (the dash) and stores it; returns false if anything fails.
     static func save(_ image: UIImage) -> Bool {
         guard let url else { return false }
         let target = CGSize(width: 800, height: 416)

@@ -1,7 +1,5 @@
 import Foundation
 
-/// The dash's pairing QR: a URL whose query carries the Wi-Fi credentials.
-/// Only the classic Carbit/EasyConn SoftAP form is supported so far.
 public struct QrData: Equatable {
     public var ssid: String
     public var pwd: String

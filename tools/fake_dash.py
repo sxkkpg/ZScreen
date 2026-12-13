@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""
-Fake EasyConn/Carbit dash (ทำตัวเหมือนจอ Zontes 125X/150X) สำหรับทดสอบฝั่ง "มือถือ" โดยไม่ต้องมีรถ.
-
-  python fake_dash.py --frames 60 --out pulled.h264
-  python dash_test.py --host 127.0.0.1 --seconds 5      (อีกหน้าต่าง)
-
-ตรวจ: probe, connect-back, CLIENT_INFO reply (ตรวจลายเซ็น RSA ของ HUID จริง), CHECK_SN result บน CAR_DATA,
-APPSTATUS, QUERY_TIME JSON, ack คำสั่งที่ไม่รู้จัก, CONFIG_CAPTURE, DATA_START, ดึงเฟรมแบบ lock-step
-และเช็กว่าเฟรมแรกเป็น SPS+PPS+IDR. จบแล้วถอดรหัส .h264 เป็น PNG (ถ้ามี ffmpeg).
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +16,7 @@ import time
 from cryptography.hazmat.primitives import serialization
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from dash_test import pxc_encode, pxc_read, req_encode, recv_exact, split_annexb  # noqa: E402
+from dash_test import pxc_encode, pxc_read, req_encode, recv_exact, split_annexb
 
 HUID = "ZT125TX0100421"
 CLIENT_INFO = {
@@ -47,7 +37,6 @@ class Checks:
 
 
 class Conn:
-    """Socket + background reader so unsolicited frames (APPSTATUS, heartbeats) never block a check."""
 
     def __init__(self, host: str, port: int, kind: str):
         self.sock = socket.create_connection((host, port), timeout=5)
@@ -66,7 +55,7 @@ class Conn:
                 if fr is None:
                     break
                 self.seen.append(fr[0])
-                if fr[0] == 0x70000000:          # phone heartbeat -> ack like a dash
+                if fr[0] == 0x70000000:
                     self.sock.sendall(pxc_encode(0x70000001))
                     continue
                 self.q.put(fr)
@@ -112,8 +101,6 @@ def run(args) -> int:
     srv.listen(2)
     srv.settimeout(args.wait)
     print(f"[fake dash] {CLIENT_INFO['HUName']} waiting for probe on {args.bind}:{args.probe_port}", flush=True)
-    # Windows: บางโปรแกรม (เบราว์เซอร์/แอนติไวรัส/ตัวสแกนพอร์ต) ยิง HTTP มาที่พอร์ตบน localhost ได้
-    # -> ไม่สนการเชื่อมต่อที่ไม่ใช่ probe ของ EasyConn แล้วรอตัวถัดไป
     deadline = time.monotonic() + args.wait
     while True:
         srv.settimeout(max(0.1, deadline - time.monotonic()))
@@ -138,7 +125,6 @@ def run(args) -> int:
     phone = addr[0]
     time.sleep(0.3)
 
-    # ---- CAR_CTRL
     ctrl = Conn(phone, args.pxc_port, "pxc")
     ctrl.send_pxc(0x10000)
     chk("CAR_CTRL select ack 0x10001", ctrl.expect(0x10001) is not None)
@@ -152,7 +138,6 @@ def run(args) -> int:
     ctrl.send_pxc(0x10690, {"usbSpeed": 0, "wifiSpeed": 0})
     chk("QUERY_SPEED reply 0x10691", ctrl.expect(0x10691) is not None)
 
-    # ---- CAR_DATA
     data = Conn(phone, args.pxc_port, "pxc")
     data.send_pxc(0x20000)
     chk("CAR_DATA select ack 0x20001", data.expect(0x20001) is not None)
@@ -175,7 +160,6 @@ def run(args) -> int:
     ctrl.send_pxc(0x70000000)
     chk("heartbeat ack", ctrl.expect(0x70000001) is not None)
 
-    # ---- media plane
     mctrl = Conn(phone, args.media_port, "media")
     body = struct.pack("<hhiiihhiBBBBBB2s", args.width, args.height, 30, 2, 2, 1, 5, 2_500_000,
                        0, 0, 0, 0, 0, 0, b"\0\0") + HUID.encode()
@@ -194,7 +178,7 @@ def run(args) -> int:
     t, ln, _ = struct.unpack("<hHi", recv_exact(mctrl.sock, 8))
     chk("DATA_START reply 113", t == 113)
 
-    dsock = socket.create_connection((phone, args.data_port), timeout=9)  # 9 s = dash socket timeout
+    dsock = socket.create_connection((phone, args.data_port), timeout=9)
     pulled = bytearray()
     sizes, t0 = [], time.monotonic()
     first_types: list[int] = []

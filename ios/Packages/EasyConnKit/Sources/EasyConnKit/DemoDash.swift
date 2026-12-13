@@ -1,8 +1,6 @@
 import Foundation
 import Network
 
-/// A pretend motorcycle dash living inside the app (loopback), so the whole pipeline — probe, handshake,
-/// capture size, lock-step frame pulls — runs on the phone without a bike. Behaves like a Zontes 125X/150X.
 public final class DemoDash {
     public var onLog: ((String) -> Void)?
     public private(set) var framesPulled = 0
@@ -43,8 +41,6 @@ public final class DemoDash {
 
     private func log(_ s: String) { onLog?("[DEMO] " + s) }
 
-    // MARK: probe -> connect back
-
     private func onProbe(_ c: NWConnection) {
         c.start(queue: q)
         c.receive(minimumIncompleteLength: 16, maximumLength: 4096) { [weak self] data, _, _, _ in
@@ -65,7 +61,6 @@ public final class DemoDash {
         return c
     }
 
-    /// Control sockets: read and ignore whatever the phone says (acks, APPSTATUS, heartbeats).
     private func drain(_ c: NWConnection, enabled: Bool) {
         guard enabled else { return }
         c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] _, _, done, err in
@@ -111,7 +106,6 @@ public final class DemoDash {
         }
     }
 
-    /// Lock-step: ask for one frame, read [len][access unit], ask for the next.
     private func pull(_ c: NWConnection) {
         guard running else { return }
         c.send(content: ReqBase(cmdType: ReqCmd.dataNext).encoded(), completion: .contentProcessed { _ in })
@@ -119,7 +113,7 @@ public final class DemoDash {
             guard let self, let head, head.count == 4, !done, err == nil else { return }
             let h = [UInt8](head)
             var n = 0
-            for k in 0..<4 { n |= Int(h[k]) << (8 * k) }      // little-endian length
+            for k in 0..<4 { n |= Int(h[k]) << (8 * k) }
             guard n > 0, n < 8_000_000 else { self.log("bad frame size \(n)"); return }
             c.receive(minimumIncompleteLength: n, maximumLength: n) { body, _, done2, err2 in
                 guard body?.count == n, !done2, err2 == nil else { return }

@@ -2,7 +2,6 @@ import Foundation
 import CoreMedia
 import CoreVideo
 
-/// Common face of the hardware (VideoToolbox) and software encoders.
 public protocol VideoEncoder: AnyObject {
     var onAccessUnit: ((Data, Bool) -> Void)? { get set }
     var isHardware: Bool { get }
@@ -15,13 +14,6 @@ extension H264Encoder: VideoEncoder {
     public var isHardware: Bool { true }
 }
 
-/// "Screen off" encoder: H.264 Baseline with every changed macroblock sent as I_PCM (raw YUV) and every
-/// unchanged one as P_Skip. iOS takes the hardware encoder away from a locked / background app, but this
-/// needs nothing but the CPU, and a dashboard that changes about once a second costs very little:
-/// an unchanged frame is ~10 bytes, a speed change ~15–20 KB, a full keyframe ~500 KB at 800x416.
-///
-/// Bit-exact twin of tools/pcm_h264.py (checked there by decoding with ffmpeg, and in the Swift tests
-/// against the same golden hashes and VideoToolbox's decoder). Input must be 32BGRA.
 public final class SoftwareH264Encoder: VideoEncoder {
     public let width: Int
     public let height: Int
@@ -36,7 +28,7 @@ public final class SoftwareH264Encoder: VideoEncoder {
     private var forceKey = true
     private var frameNum = 0
     private var idrId = 0
-    /// Held strongly so a pool can't recycle it while we compare identities.
+
     private var lastInput: CVPixelBuffer?
     private static let log2MaxFrameNum = 4
 
@@ -62,8 +54,7 @@ public final class SoftwareH264Encoder: VideoEncoder {
             return kCVReturnInvalidPixelFormat
         }
         let key = forceKey || !hasPrev
-        // The session re-submits the very same buffer when the picture did not change: answer with an
-        // all-skip frame without even looking at the pixels.
+
         if !key, let last = lastInput,
            Unmanaged.passUnretained(last).toOpaque() == Unmanaged.passUnretained(pixelBuffer).toOpaque() {
             onAccessUnit?(encodeFrame(key: false, changed: { _, _ in false }), false)
@@ -91,8 +82,6 @@ public final class SoftwareH264Encoder: VideoEncoder {
         return noErr
     }
 
-    // MARK: bitstream
-
     private func changed(_ mx: Int, _ my: Int) -> Bool {
         let stride = width * 4
         return cur.withUnsafeBytes { c in
@@ -108,20 +97,20 @@ public final class SoftwareH264Encoder: VideoEncoder {
 
     private func encodeFrame(key: Bool, changed: (Int, Int) -> Bool) -> Data {
         var b = BitWriter()
-        b.ue(0)                                   // first_mb_in_slice
-        b.ue(key ? 7 : 5)                         // slice_type I / P
-        b.ue(0)                                   // pps id
+        b.ue(0)
+        b.ue(key ? 7 : 5)
+        b.ue(0)
         b.u(Self.log2MaxFrameNum, key ? 0 : frameNum)
         if key {
             b.ue(idrId)
-            b.u(1, 0); b.u(1, 0)                  // no_output_of_prior_pics, long_term_reference
+            b.u(1, 0); b.u(1, 0)
         } else {
-            b.u(1, 0)                             // num_ref_idx_active_override
-            b.u(1, 0)                             // ref_pic_list_modification_flag_l0
-            b.u(1, 0)                             // adaptive_ref_pic_marking_mode
+            b.u(1, 0)
+            b.u(1, 0)
+            b.u(1, 0)
         }
-        b.se(0)                                   // slice_qp_delta
-        b.ue(1)                                   // deblocking off
+        b.se(0)
+        b.ue(1)
 
         var skip = 0
         var mb = [UInt8](repeating: 0, count: 384)
@@ -129,10 +118,10 @@ public final class SoftwareH264Encoder: VideoEncoder {
             for mx in 0..<mbw {
                 if !key && !changed(mx, my) { skip += 1; continue }
                 if key {
-                    b.ue(25)                      // I_PCM in an I slice
+                    b.ue(25)
                 } else {
-                    b.ue(skip); skip = 0          // mb_skip_run
-                    b.ue(30)                      // I_PCM in a P slice (5 + 25)
+                    b.ue(skip); skip = 0
+                    b.ue(30)
                 }
                 b.alignZero()
                 fillMacroblock(&mb, mx, my)
@@ -155,7 +144,6 @@ public final class SoftwareH264Encoder: VideoEncoder {
         return out
     }
 
-    /// One macroblock as I_PCM samples: 256 Y, 64 Cb, 64 Cr (BT.601 video range, 2x2 averaged chroma).
     private func fillMacroblock(_ out: inout [UInt8], _ mx: Int, _ my: Int) {
         let stride: Int = width * 4
         for cj in 0..<8 {
@@ -182,7 +170,6 @@ public final class SoftwareH264Encoder: VideoEncoder {
         }
     }
 
-    // BT.601 video range, integer maths (same as tools/pcm_h264.py). Split up so the compiler type-checks fast.
     @inline(__always) private static func luma(_ r: Int, _ g: Int, _ b: Int) -> UInt8 {
         let sum: Int = 66 * r + 129 * g + 25 * b + 128
         return UInt8((sum >> 8) + 16)
@@ -200,31 +187,30 @@ public final class SoftwareH264Encoder: VideoEncoder {
 
     private func sps() -> [UInt8] {
         var b = BitWriter()
-        b.u(8, 66); b.u(8, 0b1100_0000); b.u(8, 31)   // Constrained Baseline @ 3.1
-        b.ue(0)                                       // sps id
+        b.u(8, 66); b.u(8, 0b1100_0000); b.u(8, 31)
+        b.ue(0)
         b.ue(Self.log2MaxFrameNum - 4)
-        b.ue(2)                                       // pic_order_cnt_type 2
-        b.ue(1)                                       // max_num_ref_frames
-        b.u(1, 0)                                     // gaps_in_frame_num_allowed
+        b.ue(2)
+        b.ue(1)
+        b.u(1, 0)
         b.ue(mbw - 1); b.ue(mbh - 1)
-        b.u(1, 1); b.u(1, 1)                          // frame_mbs_only, direct_8x8_inference
-        b.u(1, 0); b.u(1, 0)                          // no cropping, no VUI
+        b.u(1, 1); b.u(1, 1)
+        b.u(1, 0); b.u(1, 0)
         return b.trailing()
     }
 
     private func pps() -> [UInt8] {
         var b = BitWriter()
-        b.ue(0); b.ue(0)                              // pps id, sps id
-        b.u(1, 0); b.u(1, 0)                          // CAVLC, bottom_field_pic_order...
-        b.ue(0)                                       // slice groups
-        b.ue(0); b.ue(0)                              // num_ref_idx defaults
-        b.u(1, 0); b.u(2, 0)                          // weighted pred / bipred
-        b.se(0); b.se(0); b.se(0)                     // qp, qs, chroma offset
-        b.u(1, 1); b.u(1, 0); b.u(1, 0)               // deblocking control, constrained intra, redundant pic cnt
+        b.ue(0); b.ue(0)
+        b.u(1, 0); b.u(1, 0)
+        b.ue(0)
+        b.ue(0); b.ue(0)
+        b.u(1, 0); b.u(2, 0)
+        b.se(0); b.se(0); b.se(0)
+        b.u(1, 1); b.u(1, 0); b.u(1, 0)
         return b.trailing()
     }
 
-    /// Start code + NAL header + payload with emulation prevention (00 00 0x -> 00 00 03 0x).
     static func nal(_ refIdc: UInt8, _ type: UInt8, _ rbsp: [UInt8]) -> Data {
         var out = [UInt8]()
         out.reserveCapacity(rbsp.count + rbsp.count / 64 + 8)
@@ -239,7 +225,6 @@ public final class SoftwareH264Encoder: VideoEncoder {
     }
 }
 
-/// MSB-first bit writer with Exp-Golomb codes.
 struct BitWriter {
     private(set) var bytes = [UInt8]()
     private var cur: UInt8 = 0
