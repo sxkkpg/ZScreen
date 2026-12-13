@@ -131,9 +131,9 @@ struct IconLabel: View {
             Text(title)
         } icon: {
             Icon(icon, size: 18)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
 }
@@ -147,9 +147,9 @@ struct StepLine: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Color(.systemBackground))
+                .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(Color.primary, in: Circle())
+                .background(accent, in: Circle())
             Text(text)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -192,5 +192,17 @@ struct Icon: View {
 }
 
 extension Color {
-    static let mono = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.6, alpha: 1) : .black })
+    static let brand = Color(UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.40, green: 0.58, blue: 1.00, alpha: 1)
+        : UIColor(red: 0.20, green: 0.42, blue: 0.96, alpha: 1) })
+    static let mono = brand
+}
+
+enum Tone {
+    static let bike = Color(red: 0.36, green: 0.36, blue: 0.95)
+    static let connection = Color(red: 0.10, green: 0.55, blue: 0.98)
+    static let app = Color(red: 0.69, green: 0.32, blue: 0.87)
+    static let permission = Color(red: 0.20, green: 0.70, blue: 0.40)
+    static let support = Color(red: 0.12, green: 0.66, blue: 0.70)
+    static let advanced = Color(red: 0.50, green: 0.53, blue: 0.58)
 }

@@ -6,7 +6,7 @@ struct RootView: View {
     @State private var tab = 0
     @State private var splash = true
 
-    private var accent: Color { .primary }
+    private var accent: Color { .brand }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -47,7 +47,7 @@ struct RootView: View {
         }
         .overlay {
             if splash {
-                SplashView(accent: .white)
+                SplashView(accent: .brand)
                     .transition(.opacity)
                     .task {
                         try? await Task.sleep(nanoseconds: 1_100_000_000)

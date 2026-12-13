@@ -34,7 +34,8 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 - ล็อกจอเมื่อไหร่ จอรถกลับเป็นหน้าปัดเอง
 
 **ปรับแต่ง**
-- หน้าปัด 6 แบบ: สปอร์ต (แถบ LED แบบมอเตอร์ไซค์), วงแหวน, เข็มวงโค้ง, มินิมอล, ตัวเลขใหญ่, คลาสสิก
+- หน้าปัด 8 แบบ: สปอร์ต (แถบ LED แบบมอเตอร์ไซค์), ดิจิทัล (ตัวเลข 7 ส่วนแบบจอ LCD), แถบตั้ง, วงแหวน, เข็มวงโค้ง, มินิมอล, ตัวเลขใหญ่, คลาสสิก
+- หน้าปรับแต่งมีภาพตัวอย่างค้างไว้ด้านบน และภาพย่อของหน้าปัดทุกแบบในสีที่เลือก ปรับอะไรก็เห็นผลทันที
 - ชุดสีสำเร็จ 13 แบบ
 - บันทึกธีมของตัวเองได้ เลือกสีทีละส่วน ลายพื้นหลัง 5 แบบ หรือใช้รูปของตัวเอง
 - แอนิเมชันต้อนรับตอนเชื่อมต่อ: ขีดความเร็วกวาดขึ้นสุดแล้วลง เหมือนตอนบิดกุญแจ
@@ -42,7 +43,7 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 
 **ใช้ง่าย**
 - สแกน QR แล้วแอปปรับแสงกล้องให้เอง คัดลอกรหัส Wi-Fi ให้ และเริ่มหาจอรถเอง
-- หน้าตาแอปขาวดำ เรียบ ไอคอนเป็น SVG ทั้งหมด
+- ไอคอนเป็น SVG ทั้งหมด แยกสีตามหมวด
 - หลุดแล้วต่อกลับเอง ค่าภาพตั้งไว้ให้ดีที่สุดแล้ว ไม่ต้องปรับ
 
 ## 📱 ต้องมีอะไรบ้าง
@@ -168,7 +169,7 @@ screen to motorcycle TFT dashes that use EasyConn/Carbit (the ones that show a p
 It is built for the Zontes 125X/150X.
 
 - Scan the QR once (the camera sweeps exposure on its own) and join the bike's Wi-Fi (the password is copied for you). After that, opening the app is enough.
-- Six dashboard layouts, including a motorcycle-style LED bar, a ring and an arc gauge. There are 13 colour presets plus your own saved themes.
+- Eight dashboard layouts, including a motorcycle-style LED bar, a seven-segment LCD, a vertical LED column, a ring and an arc gauge. The designer keeps a live preview pinned on top and shows every layout as a thumbnail in your colours. There are 13 colour presets plus your own saved themes.
 - A welcome sweep plays when the bike connects.
 - Mirror rides on the link that is already open: the broadcast extension hands its H.264 to the app over loopback, so the bike never has to reconnect.
 - Streaming keeps going with the phone locked. A small software H.264 encoder (I_PCM + P_Skip) takes over when iOS takes the hardware encoder away.

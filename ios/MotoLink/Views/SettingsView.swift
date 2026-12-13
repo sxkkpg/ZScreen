@@ -15,7 +15,7 @@ struct SettingsView: View {
                 support
                 Section {
                     NavigationLink { AdvancedSettingsView() } label: {
-                        IconLabel(title: model.t(.advanced), icon: "i-sliders", color: .gray)
+                        IconLabel(title: model.t(.advanced), icon: "i-sliders", color: Tone.advanced)
                     }
                 } footer: {
                     Text("\(AppInfo.name) \(AppInfo.version)")
@@ -35,47 +35,51 @@ struct SettingsView: View {
     }
 
     private var connection: some View {
-        Section(model.t(.connection)) {
+        Section {
             Button { scanning = true } label: {
-                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "i-qr", color: .orange)
+                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "i-qr", color: Tone.connection)
             }
             .foregroundStyle(.primary)
             if let qr = model.qr {
                 LabeledContent {
                     Text(qr.ssid).foregroundStyle(.secondary)
                 } label: {
-                    IconLabel(title: model.t(.bikeWifi), icon: "i-wifi", color: .blue)
+                    IconLabel(title: model.t(.bikeWifi), icon: "i-wifi", color: Tone.connection)
                 }
                 Button { model.copyPassword() } label: {
-                    IconLabel(title: model.t(.copyPassword), icon: "i-copy", color: .gray)
+                    IconLabel(title: model.t(.copyPassword), icon: "i-copy", color: Tone.connection)
                 }
                 .foregroundStyle(.primary)
             }
             Toggle(isOn: $model.settings.autoConnect) {
-                IconLabel(title: model.t(.autoConnect), icon: "i-bolt", color: .green)
+                IconLabel(title: model.t(.autoConnect), icon: "i-bolt", color: Tone.connection)
             }
             Toggle(isOn: $model.settings.keepScreenOn) {
-                IconLabel(title: model.t(.keepScreenOn), icon: "i-sun", color: .yellow)
+                IconLabel(title: model.t(.keepScreenOn), icon: "i-sun", color: Tone.connection)
             }
+        } header: {
+            Text(model.t(.connection))
+        } footer: {
+            Text(model.t(.connectionHint))
         }
     }
 
     private var bike: some View {
         Section {
             NavigationLink { DashDesignView() } label: {
-                IconLabel(title: model.t(.dashSection), icon: "i-gauge", color: .primary)
+                IconLabel(title: model.t(.dashSection), icon: "i-gauge", color: Tone.bike)
             }
             Picker(selection: $model.fit) {
                 Text(model.t(.fitFit)).tag(PixelScaler.Fit.fit.rawValue)
                 Text(model.t(.fitFill)).tag(PixelScaler.Fit.fill.rawValue)
             } label: {
-                IconLabel(title: model.t(.mirrorPicture), icon: "i-mirror", color: .primary)
+                IconLabel(title: model.t(.mirrorPicture), icon: "i-mirror", color: Tone.bike)
             }
             Toggle(isOn: $model.flipRotation) {
-                IconLabel(title: model.t(.flipRotation), icon: "i-reset", color: .primary)
+                IconLabel(title: model.t(.flipRotation), icon: "i-reset", color: Tone.bike)
             }
             Toggle(isOn: $model.settings.dashWhenMirrorStops) {
-                IconLabel(title: model.t(.mirrorFallback), icon: "i-lock", color: .primary)
+                IconLabel(title: model.t(.mirrorFallback), icon: "i-lock", color: Tone.bike)
             }
         } header: {
             Text(model.t(.bikeSection))
@@ -91,40 +95,44 @@ struct SettingsView: View {
                 Text(model.t(.appearanceDark)).tag(AppSettings.Appearance.dark)
                 Text(model.t(.appearanceLight)).tag(AppSettings.Appearance.light)
             } label: {
-                IconLabel(title: model.t(.appearance), icon: "i-contrast", color: .primary)
+                IconLabel(title: model.t(.appearance), icon: "i-contrast", color: Tone.app)
             }
             Picker(selection: $model.settings.language) {
                 Text(model.t(.languageSystem)).tag(AppSettings.Language.system)
                 Text("ไทย").tag(AppSettings.Language.th)
                 Text("English").tag(AppSettings.Language.en)
             } label: {
-                IconLabel(title: model.t(.language), icon: "i-language", color: .primary)
+                IconLabel(title: model.t(.language), icon: "i-language", color: Tone.app)
             }
         }
     }
 
     private var permissions: some View {
-        Section(model.t(.permissions)) {
+        Section {
             PermissionRow(title: model.t(.permCamera), ok: model.cameraOK, allowTitle: model.t(.allow)) { model.requestCamera() }
             PermissionRow(title: model.t(.permLocation), ok: model.locationOK, allowTitle: model.t(.allow)) { model.requestLocation() }
             PermissionRow(title: model.t(.permNetwork), ok: model.localNetworkAsked, allowTitle: model.t(.allow)) { model.requestLocalNetwork() }
             Button(model.t(.openAppSettings)) {
                 if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
             }
+        } header: {
+            Text(model.t(.permissions))
+        } footer: {
+            Text(model.t(.permissionsHint))
         }
     }
 
     private var support: some View {
         Section(model.t(.support)) {
             NavigationLink { HelpView() } label: {
-                IconLabel(title: model.t(.helpTitle), icon: "i-help", color: .blue)
+                IconLabel(title: model.t(.helpTitle), icon: "i-help", color: Tone.support)
             }
             Button { model.onboarded = false } label: {
-                IconLabel(title: model.t(.showOnboarding), icon: "i-sparkle", color: .purple)
+                IconLabel(title: model.t(.showOnboarding), icon: "i-sparkle", color: Tone.support)
             }
             .foregroundStyle(.primary)
             NavigationLink { AboutView() } label: {
-                IconLabel(title: model.t(.about), icon: "i-info", color: .gray)
+                IconLabel(title: model.t(.about), icon: "i-info", color: Tone.support)
             }
         }
     }
@@ -142,7 +150,7 @@ struct AdvancedSettingsView: View {
                         .foregroundStyle(.green)
                 } else {
                     Button { model.useRecommendedVideo() } label: {
-                        IconLabel(title: model.t(.recommendedVideo), icon: "i-wand", color: .green)
+                        IconLabel(title: model.t(.recommendedVideo), icon: "i-wand", color: Tone.advanced)
                     }
                     .foregroundStyle(.primary)
                 }
@@ -169,10 +177,10 @@ struct AdvancedSettingsView: View {
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    IconLabel(title: model.t(.bikeIP), icon: "i-network", color: .teal)
+                    IconLabel(title: model.t(.bikeIP), icon: "i-network", color: Tone.advanced)
                 }
                 NavigationLink { LogView() } label: {
-                    IconLabel(title: model.t(.log), icon: "i-log", color: .gray)
+                    IconLabel(title: model.t(.log), icon: "i-log", color: Tone.advanced)
                 }
             }
 

@@ -6,7 +6,7 @@ struct HomeView: View {
     @State private var scanning = false
     @State private var showConnected = false
 
-    private var accent: Color { .primary }
+    private var accent: Color { .brand }
 
     var body: some View {
         NavigationStack {
@@ -132,10 +132,10 @@ struct HomeView: View {
                 .buttonStyle(TonalButtonStyle())
             } else if model.qr == nil && model.bikeHost.isEmpty {
                 Button { scanning = true } label: { Label(model.t(.scanQR), image: "i-qr") }
-                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
+                    .buttonStyle(FilledButtonStyle(color: .brand))
             } else {
                 Button { model.startBike() } label: { Label(model.t(.connect), image: "i-bolt") }
-                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
+                    .buttonStyle(FilledButtonStyle(color: .brand))
             }
         }
     }
@@ -208,7 +208,7 @@ struct HomeView: View {
                     .fill(done ? Color.green : Color(.tertiarySystemGroupedBackground))
                     .frame(width: 28, height: 28)
                 if done {
-                    Icon("i-check", size: 14).foregroundStyle(Color(.systemBackground))
+                    Icon("i-check", size: 14).foregroundStyle(.white)
                         .transition(.scale.combined(with: .opacity))
                 } else {
                     Text("\(n)").font(.caption.weight(.bold))

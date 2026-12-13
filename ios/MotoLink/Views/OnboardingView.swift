@@ -5,7 +5,7 @@ struct OnboardingView: View {
     @State private var page = 0
     @State private var appeared = false
 
-    private var accent: Color { .primary }
+    private var accent: Color { .brand }
 
     var body: some View {
         ZStack {
@@ -50,7 +50,7 @@ struct OnboardingView: View {
             .pickerStyle(.segmented)
             .frame(width: 220)
             Button(model.t(.obStart)) { page = 1 }
-                .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
+                .buttonStyle(FilledButtonStyle(color: .brand))
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
         }
@@ -80,7 +80,7 @@ struct OnboardingView: View {
             Spacer()
             VStack(spacing: 10) {
                 Button(model.t(.obAllowAll)) { model.requestAll() }
-                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
+                    .buttonStyle(FilledButtonStyle(color: .brand))
                 Button(model.t(.obDone)) { model.onboarded = true }
                     .buttonStyle(TonalButtonStyle())
             }
@@ -91,7 +91,7 @@ struct OnboardingView: View {
 
     private func feature(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Icon(icon, size: 24).foregroundStyle(.primary).frame(width: 30)
+            Icon(icon, size: 24).foregroundStyle(Color.brand).frame(width: 30)
             Text(text).font(.subheadline)
         }
     }

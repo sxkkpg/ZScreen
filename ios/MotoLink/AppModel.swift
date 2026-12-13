@@ -146,14 +146,24 @@ final class AppModel: ObservableObject {
         previewTask?.cancel()
         let style = dashStyle
         let snap = Self.previewSnapshot(snapshot)
+        let wantThumbs = designerOpen
         previewTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 40_000_000)
             guard !Task.isCancelled else { return }
-            let image = await Task.detached(priority: .userInitiated) {
-                DashboardSource.previewImage(style: style, snap: snap)
+            let (image, thumbs) = await Task.detached(priority: .userInitiated) { () -> (UIImage, [AppSettings.DashLayout: UIImage]) in
+                let main = DashboardSource.previewImage(style: style, snap: snap)
+                var thumbs = [AppSettings.DashLayout: UIImage]()
+                for layout in AppSettings.DashLayout.allCases where wantThumbs {
+                    var st = style
+                    st.layout = layout
+                    st.backgroundImage = nil
+                    thumbs[layout] = DashboardSource.previewImage(style: st, snap: snap, size: CGSize(width: 400, height: 208))
+                }
+                return (main, thumbs)
             }.value
             guard !Task.isCancelled, let self else { return }
             self.dashPreview = image
+            if wantThumbs { self.layoutThumbs = thumbs }
             self.lastPreviewAt = Date()
         }
     }
@@ -183,6 +193,8 @@ final class AppModel: ObservableObject {
 
     private var stateSince = Date()
     @Published private(set) var connectedAt: Date?
+    @Published private(set) var layoutThumbs: [AppSettings.DashLayout: UIImage] = [:]
+    var designerOpen = false { didSet { if designerOpen { schedulePreview() } } }
 
     func statusHint(now: Date = Date()) -> String? {
         let elapsed = now.timeIntervalSince(stateSince)

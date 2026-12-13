@@ -5,7 +5,7 @@ struct AppSettings: Codable, Equatable {
     enum Appearance: String, Codable, CaseIterable { case system, dark, light }
     enum Language: String, Codable, CaseIterable { case system, th, en }
     enum SpeedUnit: String, Codable, CaseIterable { case kmh, mph }
-    enum DashLayout: String, Codable, CaseIterable { case classic, bigSpeed, minimal, arc, sport, ring }
+    enum DashLayout: String, Codable, CaseIterable { case classic, bigSpeed, minimal, arc, sport, ring, digital, column }
     enum BackgroundStyle: String, Codable, CaseIterable { case solid, gradient, glow, carbon, grid }
     enum FontStyle: String, Codable, CaseIterable { case standard, rounded, mono, condensed }
 

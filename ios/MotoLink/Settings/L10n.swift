@@ -18,7 +18,8 @@ enum L: String {
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
-    case layoutRing
+    case connectionHint, permissionsHint
+    case layoutRing, layoutDigital, layoutColumn, layoutHint
     case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
     case unit, clock24, fields, fieldClock, fieldHeading, fieldTrip, fieldMax, fieldBattery, fieldSpeedBar, welcomeAnim
@@ -158,6 +159,11 @@ enum L: String {
         .bgCarbon: ("ลายคาร์บอน", "Carbon"),
         .bgGrid: ("ตาราง", "Grid"),
         .layoutRing: ("วงแหวน", "Ring"),
+        .connectionHint: ("สแกน QR ครั้งเดียวพอ ครั้งต่อไปเปิดแอปแล้วจะหาจอรถและเชื่อมต่อให้เอง", "Scan the QR once. Next time, opening the app finds the bike and connects on its own."),
+        .permissionsHint: ("ต้องอนุญาตครบทั้งสามอย่าง ถ้าเคยกดไม่อนุญาต ให้แก้ในการตั้งค่าของ iPhone", "All three are needed. If you denied one, change it in the iPhone Settings app."),
+        .layoutDigital: ("ดิจิทัล", "Digital"),
+        .layoutColumn: ("แถบตั้ง", "Column"),
+        .layoutHint: ("แตะเพื่อเลือก ภาพด้านบนจะเปลี่ยนตามทันที กดปุ่มเล่นที่มุมภาพเพื่อดูแอนิเมชันต้อนรับ", "Tap to choose. The preview above changes right away. Tap play on the preview to see the welcome animation."),
         .myThemes: ("ธีมของฉัน", "My themes"),
         .myThemesHint: ("ปรับสีด้านล่างให้ถูกใจแล้วกดบันทึก กดค้างที่ธีมเพื่อลบ", "Tune the colours below, then save. Long-press a theme to delete it."),
         .saveTheme: ("บันทึกสีตอนนี้เป็นธีมของฉัน", "Save current colours as my theme"),

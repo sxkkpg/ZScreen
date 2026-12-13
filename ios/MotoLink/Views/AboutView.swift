@@ -20,7 +20,7 @@ struct AboutView: View {
             }
             Section {
                 Link(destination: AppInfo.repository) {
-                    IconLabel(title: model.t(.sourceCode), icon: "i-code", color: .black)
+                    IconLabel(title: model.t(.sourceCode), icon: "i-code", color: Tone.support)
                 }
             }
             Section(model.t(.credits)) {

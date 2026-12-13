@@ -7,36 +7,22 @@ struct DashDesignView: View {
     @State private var introStart: Date?
 
     var body: some View {
-        Form {
+        VStack(spacing: 0) {
+            previewHeader
+            Form {
             Section {
-                Group {
-                    if let start = introStart {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                            let p = ctx.date.timeIntervalSince(start) / DashboardSource.introLength
-                            Image(uiImage: model.introFrame(min(p, 0.999))).resizable()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(AppSettings.DashLayout.allCases, id: \.self) { layout in
+                            layoutCard(layout)
                         }
-                    } else if let img = model.dashPreview {
-                        Image(uiImage: img).resizable()
-                    } else {
-                        Color.black
                     }
+                    .padding(.vertical, 6)
                 }
-                    .aspectRatio(800.0 / 416.0, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                Button {
-                    introStart = Date()
-                    model.replayIntro()
-                    Task {
-                        try? await Task.sleep(nanoseconds: UInt64(DashboardSource.introLength * 1_000_000_000))
-                        introStart = nil
-                    }
-                } label: {
-                    Label(model.t(.replayIntro), image: "i-play")
-                }
-                .disabled(introStart != nil)
             } header: {
-                Text(model.t(.preview))
+                Text(model.t(.layout))
+            } footer: {
+                Text(model.t(.layoutHint))
             }
 
             Section(model.t(.presets)) {
@@ -91,14 +77,6 @@ struct DashDesignView: View {
             }
 
             Section {
-                Picker(model.t(.layout), selection: $model.settings.layout) {
-                    Text(model.t(.layoutClassic)).tag(AppSettings.DashLayout.classic)
-                    Text(model.t(.layoutBig)).tag(AppSettings.DashLayout.bigSpeed)
-                    Text(model.t(.layoutMinimal)).tag(AppSettings.DashLayout.minimal)
-                    Text(model.t(.layoutArc)).tag(AppSettings.DashLayout.arc)
-                    Text(model.t(.layoutSport)).tag(AppSettings.DashLayout.sport)
-                    Text(model.t(.layoutRing)).tag(AppSettings.DashLayout.ring)
-                }
                 Picker(model.t(.bgStyle), selection: $model.settings.backgroundStyle) {
                     Text(model.t(.bgSolid)).tag(AppSettings.BackgroundStyle.solid)
                     Text(model.t(.bgGradient)).tag(AppSettings.BackgroundStyle.gradient)
@@ -154,7 +132,11 @@ struct DashDesignView: View {
             } footer: {
                 Text(model.t(.safeAreaHint))
             }
+            }
         }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .onAppear { model.designerOpen = true }
+        .onDisappear { model.designerOpen = false }
         .navigationTitle(model.t(.dashSection))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: photo) { item in
@@ -165,6 +147,86 @@ struct DashDesignView: View {
                 }
                 await MainActor.run { photo = nil }
             }
+        }
+    }
+
+    private var previewHeader: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let start = introStart {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                        let p = ctx.date.timeIntervalSince(start) / DashboardSource.introLength
+                        Image(uiImage: model.introFrame(min(p, 0.999))).resizable()
+                    }
+                } else if let img = model.dashPreview {
+                    Image(uiImage: img).resizable().transition(.opacity)
+                } else {
+                    Color.black
+                }
+            }
+            .aspectRatio(800.0 / 416.0, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.1)))
+            .animation(.easeInOut(duration: 0.15), value: model.dashPreview)
+
+            Button {
+                introStart = Date()
+                model.replayIntro()
+                Task {
+                    try? await Task.sleep(nanoseconds: UInt64(DashboardSource.introLength * 1_000_000_000))
+                    introStart = nil
+                }
+            } label: {
+                Icon("i-play", size: 14)
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(.black.opacity(0.55), in: Circle())
+            }
+            .disabled(introStart != nil)
+            .padding(10)
+            .accessibilityLabel(model.t(.replayIntro))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func layoutCard(_ layout: AppSettings.DashLayout) -> some View {
+        let selected = model.settings.layout == layout
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) { model.settings.layout = layout }
+        } label: {
+            VStack(spacing: 6) {
+                Group {
+                    if let img = model.layoutThumbs[layout] {
+                        Image(uiImage: img).resizable()
+                    } else {
+                        Color(.tertiarySystemFill)
+                    }
+                }
+                .frame(width: 150, height: 78)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(selected ? Color.brand : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
+                Text(layoutName(layout))
+                    .font(.caption.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Color.brand : .primary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func layoutName(_ layout: AppSettings.DashLayout) -> String {
+        switch layout {
+        case .classic: return model.t(.layoutClassic)
+        case .bigSpeed: return model.t(.layoutBig)
+        case .minimal: return model.t(.layoutMinimal)
+        case .arc: return model.t(.layoutArc)
+        case .sport: return model.t(.layoutSport)
+        case .ring: return model.t(.layoutRing)
+        case .digital: return model.t(.layoutDigital)
+        case .column: return model.t(.layoutColumn)
         }
     }
 
@@ -198,7 +260,7 @@ struct DashDesignView: View {
             }
             .frame(width: 72, height: 44)
             .overlay(RoundedRectangle(cornerRadius: 10)
-                .stroke(selected ? Color.primary : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
+                .stroke(selected ? Color.brand : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
             Text(t.title).font(.caption2).lineLimit(1)
         }
     }

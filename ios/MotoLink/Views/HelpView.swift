@@ -44,7 +44,7 @@ struct HelpView: View {
             }
             Section {
                 NavigationLink { LogView() } label: {
-                    IconLabel(title: model.t(.log), icon: "i-log", color: .gray)
+                    IconLabel(title: model.t(.log), icon: "i-log", color: Tone.advanced)
                 }
             }
         }

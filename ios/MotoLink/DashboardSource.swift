@@ -178,9 +178,15 @@ final class DashboardSource: FrameSource {
         case .ring:
             let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
             drawRing(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
+        case .digital:
+            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            drawDigital(ctx, area, s, st, time, s.hasFix ? speed : -1, unitText, speedColor, fraction: fraction, over: over)
+        case .column:
+            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            drawColumn(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         }
 
-        let ownGauge = st.layout == .arc || st.layout == .sport || st.layout == .ring
+        let ownGauge = [.arc, .sport, .ring, .digital, .column].contains(st.layout)
         if st.showSpeedBar && !ownGauge && (s.hasFix || st.layout != .classic) {
             let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
             speedBar(ctx, barRect(st.layout, area), fraction: fraction, style: st, over: over)
@@ -199,7 +205,7 @@ final class DashboardSource: FrameSource {
                 let mw = textWidth(msg, size: size, font: st.font, weight: .semibold)
                 text(ctx, msg, size: size, color: st.accent, x: area.midX - mw / 2, y: area.minY + area.height * 0.10,
                      font: st.font, weight: .semibold)
-            case .sport:
+            case .sport, .digital, .column:
                 text(ctx, msg, size: size, color: st.accent, x: area.minX + area.width * 0.04, y: area.minY + area.height * 0.02,
                      font: st.font, weight: .semibold)
             default:
@@ -295,7 +301,7 @@ final class DashboardSource: FrameSource {
         switch layout {
         case .classic: return CGRect(x: a.minX + w * 0.05, y: a.minY + h * 0.90, width: w * 0.90, height: h * 0.055)
         case .bigSpeed: return CGRect(x: a.minX + w * 0.15, y: a.minY + h * 0.08, width: w * 0.70, height: h * 0.05)
-        case .minimal, .arc, .sport, .ring: return CGRect(x: a.minX + w * 0.20, y: a.minY + h * 0.03, width: w * 0.60, height: h * 0.045)
+        case .minimal, .arc, .sport, .ring, .digital, .column: return CGRect(x: a.minX + w * 0.20, y: a.minY + h * 0.03, width: w * 0.60, height: h * 0.045)
         }
     }
 
@@ -563,6 +569,130 @@ final class DashboardSource: FrameSource {
             let lw = textWidth(line.0, size: ls, font: st.font, weight: .semibold)
             text(ctx, line.0, size: ls, color: line.1, x: a.maxX - w * 0.03 - lw, y: ry, font: st.font, weight: .semibold)
             ry -= h * 0.09
+        }
+    }
+
+    private static let segmentMap: [Character: String] = [
+        "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg",
+        "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g",
+    ]
+
+    private static func sevenSegment(_ ctx: CGContext, _ ch: Character, _ r: CGRect, lit: CGColor, ghost: CGColor) {
+        let t = r.width * 0.2
+        let g = t * 0.18
+        let skew = r.height * 0.08
+        let on = segmentMap[ch] ?? ""
+        let hh = r.height / 2
+        func shift(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + skew * (p.y - r.minY) / r.height, y: p.y) }
+        func hseg(_ y: CGFloat) -> [CGPoint] {
+            let x0 = r.minX + t / 2 + g, x1 = r.maxX - t / 2 - g
+            return [CGPoint(x: x0, y: y), CGPoint(x: x0 + t / 2, y: y + t / 2), CGPoint(x: x1 - t / 2, y: y + t / 2),
+                    CGPoint(x: x1, y: y), CGPoint(x: x1 - t / 2, y: y - t / 2), CGPoint(x: x0 + t / 2, y: y - t / 2)]
+        }
+        func vseg(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> [CGPoint] {
+            let a = y0 + g, b = y1 - g
+            return [CGPoint(x: x, y: a), CGPoint(x: x + t / 2, y: a + t / 2), CGPoint(x: x + t / 2, y: b - t / 2),
+                    CGPoint(x: x, y: b), CGPoint(x: x - t / 2, y: b - t / 2), CGPoint(x: x - t / 2, y: a + t / 2)]
+        }
+        let top = r.maxY - t / 2, mid = r.minY + hh, bot = r.minY + t / 2
+        let left = r.minX + t / 2, right = r.maxX - t / 2
+        let segs: [(Character, [CGPoint])] = [
+            ("a", hseg(top)), ("g", hseg(mid)), ("d", hseg(bot)),
+            ("f", vseg(left, mid, top)), ("b", vseg(right, mid, top)),
+            ("e", vseg(left, bot, mid)), ("c", vseg(right, bot, mid)),
+        ]
+        for (name, pts) in segs {
+            ctx.setFillColor(on.contains(name) ? lit : ghost)
+            ctx.addLines(between: pts.map(shift))
+            ctx.closePath()
+            ctx.fillPath()
+        }
+    }
+
+    private static func drawDigital(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
+                                    _ speed: Int, _ unit: String, _ color: CGColor, fraction: Double, over: Bool) {
+        let w = a.width, h = a.height
+        let ghost = st.secondary.copy(alpha: 0.10) ?? st.secondary
+        let digitH = h * 0.52
+        let digitW = digitH * 0.52
+        let gap = digitW * 0.22
+        let total = digitW * 3 + gap * 2
+        let x0 = a.maxX - w * 0.06 - total
+        let y0 = a.minY + h * 0.20
+        let text3: [Character] = speed < 0 ? ["-", "-", "-"] : Array(String(format: "%3d", min(speed, 999))).map { $0 == " " ? "8" : $0 }
+        let blanks = speed < 0 ? 0 : 3 - String(min(speed, 999)).count
+        for (i, ch) in text3.enumerated() {
+            let r = CGRect(x: x0 + CGFloat(i) * (digitW + gap), y: y0, width: digitW, height: digitH)
+            sevenSegment(ctx, i < blanks ? " " : ch, r, lit: color, ghost: ghost)
+        }
+        let us = h * 0.07
+        let uw = textWidth(unit, size: us, font: st.font, weight: .semibold)
+        text(ctx, unit, size: us, color: st.secondary, x: a.maxX - w * 0.06 - uw, y: a.minY + h * 0.08, font: st.font, weight: .semibold)
+
+        speedBar(ctx, CGRect(x: a.minX + w * 0.04, y: a.minY + h * 0.84, width: w * 0.92, height: h * 0.07),
+                 fraction: fraction, style: st, over: over)
+
+        var y = a.minY + h * 0.62
+        let col = a.minX + w * 0.05
+        if st.showClock {
+            text(ctx, clock(time, st.clock24h), size: h * 0.12, color: st.text, x: col, y: y, font: st.font, weight: .bold)
+            y -= h * 0.11
+        }
+        if st.showHeading {
+            text(ctx, heading(s.heading), size: h * 0.075, color: st.accent, x: col, y: y, font: st.font, weight: .bold)
+            y -= h * 0.10
+        }
+        for line in infoLines(s, st) {
+            text(ctx, line.0, size: h * 0.055, color: line.1, x: col, y: y, font: st.font, weight: .semibold)
+            y -= h * 0.075
+        }
+    }
+
+    private static func drawColumn(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
+                                   _ speed: String, _ unit: String, _ color: CGColor, fraction: Double, over: Bool) {
+        let w = a.width, h = a.height
+        let count = 16
+        let colRect = CGRect(x: a.maxX - w * 0.16, y: a.minY + h * 0.06, width: w * 0.10, height: h * 0.88)
+        let gap: CGFloat = 3
+        let segH = (colRect.height - gap * CGFloat(count - 1)) / CGFloat(count)
+        let lit = Int((min(max(fraction, 0), 1) * Double(count)).rounded())
+        let unlit = st.secondary.copy(alpha: 0.16) ?? st.secondary
+        for i in 0..<count {
+            let t = CGFloat(i) / CGFloat(count - 1)
+            let segW = colRect.width * (0.45 + 0.55 * t)
+            let r = CGRect(x: colRect.maxX - segW, y: colRect.minY + CGFloat(i) * (segH + gap), width: segW, height: segH)
+            let hot = over || i >= count - 3
+            ctx.setFillColor(i < lit ? (hot ? st.alert : st.accent) : unlit)
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: segH * 0.3, cornerHeight: segH * 0.3, transform: nil))
+            ctx.fillPath()
+        }
+        let ls = h * 0.045
+        for (frac, label) in [(0.0, "0"), (0.5, "\(barMax(st.unit) / 2)"), (1.0, "\(barMax(st.unit))")] {
+            let y = colRect.minY + CGFloat(frac) * (colRect.height - segH) + segH * 0.15
+            let lw = textWidth(label, size: ls, font: st.font, weight: .semibold)
+            text(ctx, label, size: ls, color: st.secondary, x: colRect.minX - w * 0.07 - lw / 2, y: y, font: st.font, weight: .semibold)
+        }
+
+        let ns = h * 0.48
+        let nw = textWidth(speed, size: ns, font: st.font, weight: .heavy)
+        let cx = a.minX + w * 0.40
+        text(ctx, speed, size: ns, color: color, x: cx - nw / 2, y: a.minY + h * 0.34, font: st.font, weight: .heavy)
+        let us = h * 0.075
+        let uw = textWidth(unit, size: us, font: st.font, weight: .semibold)
+        text(ctx, unit, size: us, color: st.secondary, x: cx - uw / 2, y: a.minY + h * 0.22, font: st.font, weight: .semibold)
+
+        if st.showClock {
+            text(ctx, clock(time, st.clock24h), size: h * 0.10, color: st.text, x: a.minX + w * 0.04, y: a.maxY - h * 0.13,
+                 font: st.font, weight: .bold)
+        }
+        var x = a.minX + w * 0.04
+        var items = [(String, CGColor)]()
+        if st.showHeading { items.append((heading(s.heading), st.accent)) }
+        items += infoLines(s, st)
+        for item in items {
+            let fs = h * 0.055
+            text(ctx, item.0, size: fs, color: item.1, x: x, y: a.minY + h * 0.06, font: st.font, weight: .semibold)
+            x += textWidth(item.0, size: fs, font: st.font, weight: .semibold) + w * 0.035
         }
     }
 

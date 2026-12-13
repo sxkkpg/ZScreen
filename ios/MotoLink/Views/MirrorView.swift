@@ -51,8 +51,7 @@ struct MirrorView: View {
                         Label(model.screenCaptured ? model.t(.mirrorStopShare) : model.t(.mirrorStart),
                               image: model.screenCaptured ? "i-stop" : "i-play")
                     }
-                    .buttonStyle(FilledButtonStyle(color: model.screenCaptured ? .red : .primary,
-                                                   text: model.screenCaptured ? .white : Color(.systemBackground)))
+                    .buttonStyle(FilledButtonStyle(color: model.screenCaptured ? .red : .brand))
                     .animation(.easeInOut(duration: 0.2), value: model.screenCaptured)
 
                     if model.state != .streaming && !model.screenCaptured {
@@ -64,9 +63,9 @@ struct MirrorView: View {
                     }
 
                     Panel {
-                        StepLine(number: 1, text: model.t(.mirrorStep1), accent: .primary)
-                        StepLine(number: 2, text: model.t(.mirrorStep2), accent: .primary)
-                        StepLine(number: 3, text: model.t(.mirrorStep3), accent: .primary)
+                        StepLine(number: 1, text: model.t(.mirrorStep1), accent: .brand)
+                        StepLine(number: 2, text: model.t(.mirrorStep2), accent: .brand)
+                        StepLine(number: 3, text: model.t(.mirrorStep3), accent: .brand)
                     }
                 }
                 .padding(16)
@@ -91,7 +90,7 @@ struct MirrorView: View {
                         .modifier(Pulse())
                 }
                 Icon(model.screenCaptured ? "i-broadcast" : "i-mirror", size: 40)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.brand)
             }
             Text(model.t(.mirrorTitle))
                 .font(.title3.weight(.bold))
