@@ -57,6 +57,8 @@ final class AppModel: ObservableObject {
     let preview = DashPreviewRenderer()
     private var session: EasyConnSession?
     private let weather = WeatherProvider()
+    private let mirrorLog = MirrorLogReceiver()
+    private var mirrorLines = [String]()
     private var relay: MirrorRelayServer?
     @Published private(set) var mirrorOnBikeLink = false
     private let dashboard: DashboardSource
@@ -85,7 +87,12 @@ final class AppModel: ObservableObject {
     func t(_ key: L) -> String { key.text(settings.language) }
 
     init() {
-        let s = AppSettings.load()
+        var s = AppSettings.load()
+        if s.warnFrom == 100 && s.redFrom == 115 {
+            s.warnFrom = 80
+            s.redFrom = 100
+            s.save()
+        }
         settings = s
         SharedSettings.upgradeVideoProfile()
         dashFps = SharedSettings.dashFps
@@ -112,6 +119,16 @@ final class AppModel: ObservableObject {
         location.onUpdate = { [weak self] snap in
             Task { @MainActor in self?.applySnapshot(snap) }
         }
+        mirrorLog.onLine = { [weak self] line in
+            Task { @MainActor in
+                guard let self else { return }
+                let stamped = "\(self.logFmt.string(from: Date())) \(line)"
+                self.mirrorLines.append(stamped)
+                if self.mirrorLines.count > 300 { self.mirrorLines.removeFirst(self.mirrorLines.count - 300) }
+                self.log(line)
+            }
+        }
+        mirrorLog.start()
         weather.onChange = { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -565,11 +582,10 @@ final class AppModel: ObservableObject {
     }
 
     func broadcastLog() -> String {
-        guard let url = SharedSettings.logURL, let text = try? String(contentsOf: url) else {
-            return SharedSettings.groupAvailable ? "(no Mirror log yet)" :
-                "(App Group was removed when the app was signed: the Mirror log is not available, Mirror itself still works)"
+        if let url = SharedSettings.logURL, let text = try? String(contentsOf: url), !text.isEmpty {
+            return String(text.suffix(20_000))
         }
-        return String(text.suffix(20_000))
+        return mirrorLines.isEmpty ? "(no Mirror log yet)" : mirrorLines.joined(separator: "\n")
     }
 
     var statusText: String {

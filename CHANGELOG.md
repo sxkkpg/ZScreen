@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.0
+- Default zones: yellow from 80 km/h, red from 100 (the old 100/115 defaults are moved over once).
+- All info (temperature, trip, ride time, average, max, battery, altitude) now sits in one
+  horizontal strip above the bottom margin, shrinking to fit, instead of stacks that ran into the
+  edge. The whole dashboard is also drawn 4% in from every side so the bike's bezel hides nothing.
+- Mirror: the broadcast now retries joining the app for 5 seconds before going on its own, and if it
+  does go on its own and can't reach the bike it stops with a clear message instead of recording
+  silently. Its log is sent to the app over loopback, so it shows up in Log even without an App Group.
+  Frames from the dashboard encoder and from Mirror can no longer mix in one stream.
+- Short captions under the main buttons; the Mirror step list is gone.
+
 ## 1.11.0
 - Gauge colours: the bar is white (the theme's text colour) and blends smoothly into yellow at the
   yellow mark and into red at the red mark, on every layout. The ring layout blends along its arc.

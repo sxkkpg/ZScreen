@@ -27,8 +27,8 @@ struct AppSettings: Codable, Equatable {
     var showBattery = true
     var speedAlert = 0
     var gaugeMax = 130
-    var warnFrom = 100
-    var redFrom = 115
+    var warnFrom = 80
+    var redFrom = 100
     var blinkNearMax = true
     var showTemp = true
     var showRideTime = true

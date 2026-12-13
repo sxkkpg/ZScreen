@@ -36,8 +36,18 @@ extension DashboardSource {
             ctx.restoreGState()
         }
 
+        let margin: CGFloat = 0.04
+        let fit = 1 - margin * 2
+        ctx.saveGState()
+        ctx.translateBy(x: w * margin, y: h * margin * 0.5)
+        ctx.scaleBy(x: fit, y: fit)
+        defer { ctx.restoreGState() }
+
         let bottom = h * st.safeBottom
-        let area = CGRect(x: 0, y: bottom, width: w, height: h - bottom)
+        let info = infoLines(s, st)
+        let stripH = info.isEmpty ? 0 : (h - bottom) * 0.12
+        let area = CGRect(x: 0, y: bottom + stripH, width: w, height: h - bottom - stripH)
+        if !info.isEmpty { infoStrip(ctx, CGRect(x: 0, y: bottom, width: w, height: stripH), info, st) }
         let speed = displaySpeed(s.speedKmh, st.unit)
         let gaugeFraction = s.hasFix ? Double(s.speedKmh) / Double(st.gaugeMaxKmh) : 0
         let speedColor = st.text
@@ -133,6 +143,28 @@ extension DashboardSource {
         case .classic: return CGRect(x: a.minX + w * 0.05, y: a.minY + h * 0.90, width: w * 0.90, height: h * 0.055)
         case .bigSpeed: return CGRect(x: a.minX + w * 0.15, y: a.minY + h * 0.08, width: w * 0.70, height: h * 0.05)
         case .minimal, .arc, .sport, .ring, .digital, .column: return CGRect(x: a.minX + w * 0.20, y: a.minY + h * 0.03, width: w * 0.60, height: h * 0.045)
+        }
+    }
+
+    static func infoStrip(_ ctx: CGContext, _ r: CGRect, _ items: [(String, CGColor)], _ st: DashStyle) {
+        let gap = r.width * 0.035
+        var size = r.height * 0.62
+        func widths(_ fs: CGFloat) -> [CGFloat] { items.map { textWidth($0.0, size: fs, font: st.font, weight: .semibold) } }
+        var ws = widths(size)
+        var total = ws.reduce(0, +) + gap * CGFloat(max(items.count - 1, 0))
+        let limit = r.width * 0.96
+        if total > limit {
+            size *= limit / total
+            ws = widths(size)
+            total = ws.reduce(0, +) + gap * CGFloat(max(items.count - 1, 0))
+        }
+        ctx.setFillColor(st.secondary.copy(alpha: 0.18) ?? st.secondary)
+        ctx.fill(CGRect(x: r.minX + r.width * 0.02, y: r.maxY - 1.5, width: r.width * 0.96, height: 1.5))
+        var x = r.midX - total / 2
+        let y = r.minY + (r.height - size * 0.72) / 2
+        for (i, item) in items.enumerated() {
+            text(ctx, item.0, size: size, color: item.1, x: x, y: y, font: st.font, weight: .semibold)
+            x += ws[i] + gap
         }
     }
 

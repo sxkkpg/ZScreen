@@ -53,7 +53,14 @@ struct MirrorView: View {
                     }
                     .buttonStyle(FilledButtonStyle(color: model.screenCaptured ? .red : .brand))
                     .animation(.easeInOut(duration: 0.2), value: model.screenCaptured)
+                    Caption(model.screenCaptured ? model.t(.capMirrorStop) : model.t(.capMirrorStart))
 
+                    if model.screenCaptured && model.mode == .bike && !model.mirrorOnBikeLink {
+                        Label(model.t(.mirrorJoining), image: "i-broadcast")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if model.state != .streaming && !model.screenCaptured {
                         Label(model.t(.mirrorConnectFirst), image: "i-warning")
                             .font(.footnote)
@@ -62,11 +69,6 @@ struct MirrorView: View {
                             .transition(.opacity)
                     }
 
-                    Panel {
-                        StepLine(number: 1, text: model.t(.mirrorStep1), accent: .brand)
-                        StepLine(number: 2, text: model.t(.mirrorStep2), accent: .brand)
-                        StepLine(number: 3, text: model.t(.mirrorStep3), accent: .brand)
-                    }
                 }
                 .padding(16)
                 .animation(.easeInOut(duration: 0.25), value: model.state == .streaming)

@@ -332,3 +332,68 @@ public final class MirrorRelayClient {
         onClosed?()
     }
 }
+
+public final class MirrorLogReceiver {
+    public static let port: UInt16 = 10951
+    public var onLine: ((String) -> Void)?
+
+    private let q = DispatchQueue(label: "zscreen.relay.log")
+    private var listener: NWListener?
+
+    public init() {}
+
+    public func start() {
+        let p = NWParameters.udp
+        p.requiredInterfaceType = .loopback
+        p.allowLocalEndpointReuse = true
+        guard let l = try? NWListener(using: p, on: NWEndpoint.Port(rawValue: Self.port)!) else { return }
+        l.newConnectionHandler = { [weak self] c in
+            guard let self, MirrorRelayServer.isLoopback(c.endpoint) else { c.cancel(); return }
+            c.start(queue: self.q)
+            self.receive(c)
+        }
+        l.start(queue: q)
+        listener = l
+    }
+
+    public func stop() {
+        listener?.cancel()
+        listener = nil
+    }
+
+    private func receive(_ c: NWConnection) {
+        c.receiveMessage { [weak self] data, _, _, err in
+            if let data, data.count < 2048, let line = String(data: data, encoding: .utf8) {
+                self?.onLine?(line)
+            }
+            if err == nil { self?.receive(c) } else { c.cancel() }
+        }
+    }
+}
+
+public final class MirrorLogSender {
+    private let q = DispatchQueue(label: "zscreen.relay.logsend")
+    private var conn: NWConnection?
+
+    public init() {}
+
+    public func send(_ line: String) {
+        q.async {
+            if self.conn == nil {
+                let p = NWParameters.udp
+                p.requiredInterfaceType = .loopback
+                let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: MirrorLogReceiver.port)!, using: p)
+                c.start(queue: self.q)
+                self.conn = c
+            }
+            self.conn?.send(content: Data(String(line.prefix(1500)).utf8), completion: .idempotent)
+        }
+    }
+
+    public func close() {
+        q.async {
+            self.conn?.cancel()
+            self.conn = nil
+        }
+    }
+}

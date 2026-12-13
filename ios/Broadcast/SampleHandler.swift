@@ -17,6 +17,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var fit: PixelScaler.Fit = .fit
 
     private let encodeQ = DispatchQueue(label: "zscreen.mirror.encode")
+    private let logger = MirrorLogSender()
+    private var stopped = false
     private var keepAlive: DispatchSourceTimer?
     private var lastScaled: CVPixelBuffer?
     private var lastEncodeAt: CFTimeInterval = 0
@@ -34,14 +36,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastFrameAt = 0
         if let url = SharedSettings.logURL { try? FileManager.default.removeItem(at: url) }
 
+        log("mirror started, looking for the ZScreen app")
+        tryRelay(attempt: 1)
+    }
+
+    private func log(_ line: String) {
+        SharedSettings.appendBroadcastLog(line)
+        logger.send("[MIRROR] " + line)
+    }
+
+    private func tryRelay(attempt: Int) {
+        lock.lock(); let isStopped = stopped; lock.unlock()
+        guard !isStopped else { return }
         let client = MirrorRelayClient()
-        relay = client
+        lock.lock(); relay = client; lock.unlock()
         client.connect { [weak self] cfg in
             guard let self else { return }
             if let cfg {
                 self.startRelay(client, cfg)
+            } else if attempt < 5 {
+                client.close()
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1) { self.tryRelay(attempt: attempt + 1) }
             } else {
                 client.close()
+                self.log("the ZScreen app is not connected to the bike; mirror connects on its own")
                 self.startStandalone()
             }
         }
@@ -73,20 +91,29 @@ final class SampleHandler: RPBroadcastSampleHandler {
             minFrameInterval = 0.8 / Double(max(cfg.fps, 1))
             encodeQ.sync { relayInterval = 0.9 / Double(max(cfg.fps, 1)) }
             startKeepAlive()
-            SharedSettings.appendBroadcastLog("mirror joined the app's bike link \(cfg.width)x\(cfg.height)@\(cfg.fps)")
+            log("mirror joined the app's bike link \(cfg.width)x\(cfg.height)@\(cfg.fps)")
         } catch {
-            SharedSettings.appendBroadcastLog("relay encoder failed: \(error)")
+            log("relay encoder failed: \(error)")
             client.close()
             startStandalone()
         }
     }
 
     private func startStandalone() {
+        lock.lock(); let isStopped = stopped; lock.unlock()
+        guard !isStopped else { return }
         let cfg = SharedSettings.sessionConfig(fps: SharedSettings.mirrorFps, kbps: SharedSettings.mirrorKbps)
         do {
             let s = try EasyConnSession(externalFramesWith: cfg)
-            s.onLog = { SharedSettings.appendBroadcastLog($0) }
-            s.onState = { st in SharedSettings.appendBroadcastLog("state: \(st)") }
+            s.onLog = { [weak self] in self?.log($0) }
+            s.onState = { [weak self] st in
+                self?.log("state: \(st)")
+                if case .failed(let why) = st {
+                    self?.finishBroadcastWithError(NSError(domain: "ZScreen", code: 3, userInfo: [
+                        NSLocalizedDescriptionKey: "ส่งภาพขึ้นจอรถไม่ได้: \(why) ลองเปิดแอป ZScreen กดเชื่อมต่อให้ขึ้น LIVE แล้วเริ่มแชร์จอใหม่",
+                    ]))
+                }
+            }
             s.onCaptureSize = { [weak self] w, h in
                 guard let self else { return }
                 let sc = PixelScaler(width: w, height: h, fit: self.fit)
@@ -97,7 +124,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             session = s
             route = .standalone
             lock.unlock()
-            SharedSettings.appendBroadcastLog("mirror started on its own \(cfg.fps) fps \(cfg.bitrate / 1000) kbps")
+            log("mirror started on its own \(cfg.fps) fps \(cfg.bitrate / 1000) kbps")
         } catch {
             finishBroadcastWithError(NSError(domain: "ZScreen", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "เชื่อมต่อจอรถไม่ได้ ลองเปิดแอป ZScreen แล้วกดเชื่อมต่อก่อน จากนั้นค่อยเริ่ม Mirror",
@@ -136,6 +163,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastFinished() {
         lock.lock()
+        stopped = true
         let s = session, r = relay
         session = nil
         relay = nil
@@ -152,7 +180,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             encoder = nil
             lastScaled = nil
         }
-        SharedSettings.appendBroadcastLog("mirror stopped")
+        log("mirror stopped")
+        logger.close()
     }
 
     override func broadcastPaused() {}

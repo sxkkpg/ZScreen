@@ -125,17 +125,21 @@ struct HomeView: View {
             if model.isRunning {
                 Button { model.stop() } label: { Label(model.t(.stop), image: "i-stop") }
                     .buttonStyle(FilledButtonStyle(color: .red))
+                Caption(model.t(.capStop))
                 HStack(spacing: 10) {
                     Button { model.toggleDim() } label: { Label(model.t(.dim), image: "i-moon") }
                     Button { model.resetTrip() } label: { Label(model.t(.resetTrip), image: "i-reset") }
                 }
                 .buttonStyle(TonalButtonStyle())
+                Caption(model.t(.capDimTrip))
             } else if model.qr == nil && model.bikeHost.isEmpty {
                 Button { scanning = true } label: { Label(model.t(.scanQR), image: "i-qr") }
                     .buttonStyle(FilledButtonStyle(color: .brand))
+                Caption(model.t(.capScan))
             } else {
                 Button { model.startBike() } label: { Label(model.t(.connect), image: "i-bolt") }
                     .buttonStyle(FilledButtonStyle(color: .brand))
+                Caption(model.t(.capConnect))
             }
         }
     }

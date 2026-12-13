@@ -206,3 +206,18 @@ enum Tone {
     static let support = Color(red: 0.12, green: 0.66, blue: 0.70)
     static let advanced = Color(red: 0.50, green: 0.53, blue: 0.58)
 }
+
+struct Caption: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}

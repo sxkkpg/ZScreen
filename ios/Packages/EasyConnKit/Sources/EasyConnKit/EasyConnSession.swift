@@ -544,7 +544,8 @@ public final class EasyConnSession {
         if sentFrames <= 2 || sentFrames % 900 == 0 { log("sent frame #\(sentFrames) (\(au.count) bytes)") }
     }
 
-    private func enqueue(_ au: Data, key: Bool) {
+    private func enqueue(_ au: Data, key: Bool, fromRelay: Bool) {
+        guard fromRelay == (relayActive.value == 1) else { return }
         if awaitingKey {
             guard key else {
                 askRelayForKeyFrame()
@@ -571,7 +572,7 @@ public final class EasyConnSession {
                 ? try SoftwareH264Encoder(width: negW, height: negH)
                 : try H264Encoder(width: negW, height: negH, fps: cfg.fps, bitrate: cfg.bitrate,
                                   keyIntervalSec: cfg.keyIntervalSec)
-            enc.onAccessUnit = { [weak self] au, key in self?.q.async { self?.enqueue(au, key: key) } }
+            enc.onAccessUnit = { [weak self] au, key in self?.q.async { self?.enqueue(au, key: key, fromRelay: false) } }
             onEncoderChange?(enc.isHardware)
             return enc
         } catch {
@@ -683,7 +684,7 @@ public final class EasyConnSession {
     public func pushEncoded(_ au: Data, key: Bool) {
         q.async {
             guard self.relayActive.value == 1 else { return }
-            self.enqueue(au, key: key)
+            self.enqueue(au, key: key, fromRelay: true)
         }
     }
 

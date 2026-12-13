@@ -25,10 +25,6 @@ extension DashboardSource {
             text(ctx, heading(s.heading), size: h * 0.14, color: st.accent, x: col, y: y, font: st.font, weight: .bold)
             y -= h * 0.15
         }
-        for line in infoLines(s, st) {
-            text(ctx, line.0, size: h * 0.085, color: line.1, x: col, y: y, font: st.font, weight: .semibold)
-            y -= h * 0.11
-        }
     }
 
     static func drawBig(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
@@ -42,7 +38,6 @@ extension DashboardSource {
         var parts = [String]()
         if st.showClock { parts.append(clock(time, st.clock24h)) }
         if st.showHeading { parts.append(heading(s.heading)) }
-        parts.append(contentsOf: infoLines(s, st).map { $0.0 })
         let row = parts.joined(separator: "   ")
         let rs = h * 0.085
         let rw = textWidth(row, size: rs, font: st.font, weight: .semibold)
@@ -115,12 +110,6 @@ extension DashboardSource {
             text(ctx, heading(s.heading), size: h * 0.08, color: st.accent, x: a.minX + w * 0.03, y: ly, font: st.font, weight: .bold)
         }
         var ry = a.minY + h * 0.80
-        for line in infoLines(s, st) {
-            let ls = h * 0.06
-            let lw = textWidth(line.0, size: ls, font: st.font, weight: .semibold)
-            text(ctx, line.0, size: ls, color: line.1, x: a.maxX - w * 0.03 - lw, y: ry, font: st.font, weight: .semibold)
-            ry -= h * 0.09
-        }
     }
 
     static func drawSport(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
@@ -158,10 +147,6 @@ extension DashboardSource {
         if st.showHeading {
             text(ctx, heading(s.heading), size: h * 0.08, color: st.accent, x: col, y: y, font: st.font, weight: .bold)
             y -= h * 0.10
-        }
-        for line in infoLines(s, st) {
-            text(ctx, line.0, size: h * 0.06, color: line.1, x: col, y: y, font: st.font, weight: .semibold)
-            y -= h * 0.08
         }
     }
 
@@ -210,12 +195,6 @@ extension DashboardSource {
             text(ctx, heading(s.heading), size: h * 0.075, color: st.accent, x: a.minX + w * 0.03, y: ly, font: st.font, weight: .bold)
         }
         var ry = a.maxY - h * 0.14
-        for line in infoLines(s, st) {
-            let ls = h * 0.06
-            let lw = textWidth(line.0, size: ls, font: st.font, weight: .semibold)
-            text(ctx, line.0, size: ls, color: line.1, x: a.maxX - w * 0.03 - lw, y: ry, font: st.font, weight: .semibold)
-            ry -= h * 0.09
-        }
     }
 
     static let segmentMap: [Character: String] = [
@@ -288,10 +267,6 @@ extension DashboardSource {
             text(ctx, heading(s.heading), size: h * 0.075, color: st.accent, x: col, y: y, font: st.font, weight: .bold)
             y -= h * 0.10
         }
-        for line in infoLines(s, st) {
-            text(ctx, line.0, size: h * 0.055, color: line.1, x: col, y: y, font: st.font, weight: .semibold)
-            y -= h * 0.075
-        }
     }
 
     static func drawColumn(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
@@ -333,7 +308,6 @@ extension DashboardSource {
         var x = a.minX + w * 0.04
         var items = [(String, CGColor)]()
         if st.showHeading { items.append((heading(s.heading), st.accent)) }
-        items += infoLines(s, st)
         for item in items {
             let fs = h * 0.055
             text(ctx, item.0, size: fs, color: item.1, x: x, y: a.minY + h * 0.06, font: st.font, weight: .semibold)

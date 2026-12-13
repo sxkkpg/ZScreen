@@ -19,6 +19,8 @@ enum L: String {
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
     case connectionHint, permissionsHint, styleSection
+    case mirrorJoining
+    case capStop, capDimTrip, capScan, capConnect, capMirrorStart, capMirrorStop
     case layoutRing, layoutDigital, layoutColumn, layoutHint
     case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
@@ -161,6 +163,13 @@ enum L: String {
         .bgCarbon: ("ลายคาร์บอน", "Carbon"),
         .bgGrid: ("ตาราง", "Grid"),
         .layoutRing: ("วงแหวน", "Ring"),
+        .mirrorJoining: ("กำลังให้ Mirror ต่อเข้ากับการเชื่อมต่อของแอป… ถ้าเกิน 10 วินาที ดู Log ใน ตั้งค่า > ขั้นสูง", "Joining Mirror to the app's bike link… If it takes over 10 seconds, check the Log in Settings > Advanced."),
+        .capStop: ("หยุดส่งภาพขึ้นจอรถ จอรถจะกลับไปหน้าเดิม", "Stops sending to the bike. The bike screen goes back to its own menu."),
+        .capDimTrip: ("หรี่จอมือถือเพื่อประหยัดแบตโดยยังส่งภาพต่อ · เริ่มนับทริปใหม่", "Dim the phone to save battery while still streaming · start a new trip"),
+        .capScan: ("เปิดเมนูฉายจอบนรถให้ขึ้น QR แล้วสแกนครั้งเดียว", "Open screen sharing on the bike until the QR shows, then scan it once."),
+        .capConnect: ("ต่อ Wi-Fi ของรถก่อน แล้วกดเพื่อส่งหน้าปัดขึ้นจอรถ", "Join the bike's Wi-Fi first, then tap to send the dashboard."),
+        .capMirrorStart: ("ส่งทั้งจอ iPhone ขึ้นรถ ใช้กับแอปนำทางได้ ควรเชื่อมต่อในหน้าหลักให้ขึ้น LIVE ก่อน", "Shows your whole iPhone screen on the bike, for navigation apps. Connect on Home until it shows LIVE first."),
+        .capMirrorStop: ("หยุดแชร์ แล้วจอรถจะกลับเป็นหน้าปัด", "Stop sharing and the bike goes back to the dashboard."),
         .styleSection: ("รูปแบบ", "Style"),
         .connectionHint: ("สแกน QR ครั้งเดียวพอ ครั้งต่อไปเปิดแอปแล้วจะหาจอรถและเชื่อมต่อให้เอง", "Scan the QR once. Next time, opening the app finds the bike and connects on its own."),
         .permissionsHint: ("ต้องอนุญาตครบทั้งสามอย่าง ถ้าเคยกดไม่อนุญาต ให้แก้ในการตั้งค่าของ iPhone", "All three are needed. If you denied one, change it in the iPhone Settings app."),
