@@ -33,6 +33,7 @@ struct AppSettings: Codable, Equatable {
     var showTemp = true
     var showRideTime = true
     var showAltitude = false
+    var showAvg = true
     var welcomeClip = false
     var showSpeedBar = true
     var showIntro = true
@@ -72,6 +73,7 @@ struct AppSettings: Codable, Equatable {
         showTemp = (try? c.decode(Bool.self, forKey: .showTemp)) ?? d.showTemp
         showRideTime = (try? c.decode(Bool.self, forKey: .showRideTime)) ?? d.showRideTime
         showAltitude = (try? c.decode(Bool.self, forKey: .showAltitude)) ?? d.showAltitude
+        showAvg = (try? c.decode(Bool.self, forKey: .showAvg)) ?? d.showAvg
         welcomeClip = (try? c.decode(Bool.self, forKey: .welcomeClip)) ?? d.welcomeClip
         showSpeedBar = (try? c.decode(Bool.self, forKey: .showSpeedBar)) ?? d.showSpeedBar
         showIntro = (try? c.decode(Bool.self, forKey: .showIntro)) ?? d.showIntro

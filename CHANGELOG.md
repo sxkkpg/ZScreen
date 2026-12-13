@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0
+- Gauge colours: the bar is white (the theme's text colour) and blends smoothly into yellow at the
+  yellow mark and into red at the red mark, on every layout. The ring layout blends along its arc.
+- Average speed on the dashboard (trip distance over ride time, shown after the first minute).
+- Loading bar sweeps white, then yellow, then red.
+- No more red screen border or coloured speed number: the warning lives on the bar only, where the
+  red part flashes in the red zone.
+- The dashboard code is split into ios/MotoLink/Dashboard/: DashModel (snapshot, style, colour
+  zones), DashboardSource (frame source and intro), DashRenderer (shared drawing) and DashLayouts.
+
 ## 1.10.0
 - Gauge zones: set the top of the scale for your bike (default 130 km/h), where it turns yellow
   (default 100) and red (default 115). Every layout colours its bar by zone, and the screen edge

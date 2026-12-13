@@ -18,7 +18,7 @@ enum L: String {
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
-    case connectionHint, permissionsHint
+    case connectionHint, permissionsHint, styleSection
     case layoutRing, layoutDigital, layoutColumn, layoutHint
     case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
@@ -33,7 +33,7 @@ enum L: String {
 
     case obTagline, obF1, obF2, obF3, obF4, obStart, obPermTitle, obPermBody, obNetDetail, obLocDetail, obCamDetail, obAllowAll, obDone
 
-    case dashWaitGPS, dashTrip, dashMax, dashBattery, dashRideTime, dashAltitude
+    case dashWaitGPS, dashTrip, dashMax, dashBattery, dashRideTime, dashAltitude, dashAvg, fieldAvg
     case fieldTemp, fieldRideTime, fieldAltitude, gaugeSection, gaugeHint, gaugeMax, warnFrom, redFrom, blinkNearMax, colorWarn
     case welcomeSection, clipChoose, clipReplace, clipUse, clipRemove, clipHint, clipFailed
 
@@ -161,6 +161,7 @@ enum L: String {
         .bgCarbon: ("ลายคาร์บอน", "Carbon"),
         .bgGrid: ("ตาราง", "Grid"),
         .layoutRing: ("วงแหวน", "Ring"),
+        .styleSection: ("รูปแบบ", "Style"),
         .connectionHint: ("สแกน QR ครั้งเดียวพอ ครั้งต่อไปเปิดแอปแล้วจะหาจอรถและเชื่อมต่อให้เอง", "Scan the QR once. Next time, opening the app finds the bike and connects on its own."),
         .permissionsHint: ("ต้องอนุญาตครบทั้งสามอย่าง ถ้าเคยกดไม่อนุญาต ให้แก้ในการตั้งค่าของ iPhone", "All three are needed. If you denied one, change it in the iPhone Settings app."),
         .layoutDigital: ("ดิจิทัล", "Digital"),
@@ -242,15 +243,17 @@ enum L: String {
         .dashBattery: ("แบต", "BAT"),
         .dashRideTime: ("เวลาขี่", "RIDE"),
         .dashAltitude: ("สูง", "ALT"),
+        .dashAvg: ("เฉลี่ย", "AVG"),
+        .fieldAvg: ("ความเร็วเฉลี่ย", "Average speed"),
         .fieldTemp: ("อุณหภูมิและสภาพอากาศ", "Temperature and weather"),
         .fieldRideTime: ("เวลาขี่", "Ride time"),
         .fieldAltitude: ("ความสูงจากระดับน้ำทะเล", "Altitude"),
         .gaugeSection: ("ขีดวัดและโซนสี", "Gauge and colour zones"),
-        .gaugeHint: ("ตั้งความเร็วสูงสุดให้ตรงกับรถ แล้วเลือกว่าจะให้ขีดเปลี่ยนเป็นสีเหลืองและสีแดงที่ความเร็วเท่าไหร่ พอเข้าโซนแดง ขอบจอจะกะพริบเตือน", "Set the top of the scale to match your bike, then where the bar turns yellow and red. In the red zone the screen edge flashes."),
+        .gaugeHint: ("ตั้งความเร็วสูงสุดให้ตรงกับรถ ขีดจะเป็นสีขาวแล้วไล่เป็นสีเหลืองและสีแดงตามจุดที่ตั้งไว้ พอเข้าโซนแดง ขีดส่วนสีแดงจะกะพริบ", "Set the top of the scale to match your bike. The bar is white, then blends into yellow and red at the marks you set. In the red zone the red part flashes."),
         .gaugeMax: ("ความเร็วสูงสุดของขีด", "Scale top"),
         .warnFrom: ("เริ่มสีเหลือง", "Yellow from"),
         .redFrom: ("เริ่มสีแดง", "Red from"),
-        .blinkNearMax: ("กะพริบขอบจอเมื่อเข้าโซนแดง", "Flash the edge in the red zone"),
+        .blinkNearMax: ("กะพริบขีดเมื่อเข้าโซนแดง", "Flash the bar in the red zone"),
         .colorWarn: ("สีโซนเหลือง", "Yellow zone colour"),
         .welcomeSection: ("ตอนเชื่อมต่อ", "On connect"),
         .clipChoose: ("เลือกคลิปต้อนรับของตัวเอง", "Choose your own welcome clip"),

@@ -104,8 +104,13 @@ struct SplashView: View {
     }
 
     private static func zone(_ t: Double) -> Color {
-        if t >= 0.85 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
-        if t >= 0.62 { return Color(red: 1.0, green: 0.77, blue: 0.0) }
-        return Color(red: 0.40, green: 0.62, blue: 1.0)
+        let white = (1.0, 1.0, 1.0), yellow = (1.0, 0.77, 0.0), red = (1.0, 0.25, 0.22)
+        func mix(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ k: Double) -> Color {
+            let k = min(max(k, 0), 1)
+            return Color(red: a.0 + (b.0 - a.0) * k, green: a.1 + (b.1 - a.1) * k, blue: a.2 + (b.2 - a.2) * k)
+        }
+        if t < 0.45 { return mix(white, white, 0) }
+        if t < 0.72 { return mix(white, yellow, (t - 0.45) / 0.27) }
+        return mix(yellow, red, (t - 0.72) / 0.22)
     }
 }

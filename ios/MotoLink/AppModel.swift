@@ -179,6 +179,7 @@ final class AppModel: ObservableObject {
         s.maxKmh = 112
         s.battery = max(s.battery, 76)
         s.rideSeconds = max(s.rideSeconds, 1_560)
+        if s.tripKm < 1 { s.tripKm = 23.4 }
         if s.temperature == nil { s.temperature = 31 }
         if s.altitude == nil { s.altitude = 142 }
         return s

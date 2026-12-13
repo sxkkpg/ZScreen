@@ -29,6 +29,31 @@ struct DashDesignView: View {
                 Text(model.t(.layoutHint))
             }
 
+            Section {
+                Stepper("\(model.t(.gaugeMax)): \(speedLabel(model.settings.gaugeMax))", value: $model.settings.gaugeMax, in: 60...250, step: 5)
+                Stepper("\(model.t(.warnFrom)): \(speedLabel(model.settings.warnFrom))", value: $model.settings.warnFrom, in: 20...max(20, model.settings.redFrom), step: 5)
+                Stepper("\(model.t(.redFrom)): \(speedLabel(model.settings.redFrom))", value: $model.settings.redFrom, in: min(model.settings.warnFrom, model.settings.gaugeMax)...max(model.settings.warnFrom, model.settings.gaugeMax), step: 5)
+                Toggle(model.t(.blinkNearMax), isOn: $model.settings.blinkNearMax)
+                ColorPicker(model.t(.colorWarn), selection: hexBinding(warnBinding), supportsOpacity: false)
+            } header: {
+                Text(model.t(.gaugeSection))
+            } footer: {
+                Text(model.t(.gaugeHint))
+            }
+
+            Section(model.t(.fields)) {
+                Toggle(model.t(.fieldClock), isOn: $model.settings.showClock)
+                Toggle(model.t(.fieldHeading), isOn: $model.settings.showHeading)
+                Toggle(model.t(.fieldTrip), isOn: $model.settings.showTrip)
+                Toggle(model.t(.fieldMax), isOn: $model.settings.showMax)
+                Toggle(model.t(.fieldBattery), isOn: $model.settings.showBattery)
+                Toggle(model.t(.fieldSpeedBar), isOn: $model.settings.showSpeedBar)
+                Toggle(model.t(.fieldTemp), isOn: $model.settings.showTemp)
+                Toggle(model.t(.fieldAvg), isOn: $model.settings.showAvg)
+                Toggle(model.t(.fieldRideTime), isOn: $model.settings.showRideTime)
+                Toggle(model.t(.fieldAltitude), isOn: $model.settings.showAltitude)
+            }
+
             Section(model.t(.presets)) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -80,7 +105,7 @@ struct DashDesignView: View {
                 ColorPicker(model.t(.colorAlert), selection: hexBinding($model.settings.theme.alert), supportsOpacity: false)
             }
 
-            Section {
+            Section(model.t(.styleSection)) {
                 Picker(model.t(.bgStyle), selection: $model.settings.backgroundStyle) {
                     Text(model.t(.bgSolid)).tag(AppSettings.BackgroundStyle.solid)
                     Text(model.t(.bgGradient)).tag(AppSettings.BackgroundStyle.gradient)
@@ -102,18 +127,6 @@ struct DashDesignView: View {
                 Toggle(model.t(.clock24), isOn: $model.settings.clock24h)
             }
 
-            Section(model.t(.fields)) {
-                Toggle(model.t(.fieldClock), isOn: $model.settings.showClock)
-                Toggle(model.t(.fieldHeading), isOn: $model.settings.showHeading)
-                Toggle(model.t(.fieldTrip), isOn: $model.settings.showTrip)
-                Toggle(model.t(.fieldMax), isOn: $model.settings.showMax)
-                Toggle(model.t(.fieldBattery), isOn: $model.settings.showBattery)
-                Toggle(model.t(.fieldSpeedBar), isOn: $model.settings.showSpeedBar)
-                Toggle(model.t(.fieldTemp), isOn: $model.settings.showTemp)
-                Toggle(model.t(.fieldRideTime), isOn: $model.settings.showRideTime)
-                Toggle(model.t(.fieldAltitude), isOn: $model.settings.showAltitude)
-            }
-
             Section {
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label(model.t(.choosePhoto), image: "i-picture")
@@ -127,18 +140,6 @@ struct DashDesignView: View {
                 }
             } header: {
                 Text(model.t(.background))
-            }
-
-            Section {
-                Stepper("\(model.t(.gaugeMax)): \(speedLabel(model.settings.gaugeMax))", value: $model.settings.gaugeMax, in: 60...250, step: 5)
-                Stepper("\(model.t(.warnFrom)): \(speedLabel(model.settings.warnFrom))", value: $model.settings.warnFrom, in: 20...max(20, model.settings.redFrom), step: 5)
-                Stepper("\(model.t(.redFrom)): \(speedLabel(model.settings.redFrom))", value: $model.settings.redFrom, in: min(model.settings.warnFrom, model.settings.gaugeMax)...max(model.settings.warnFrom, model.settings.gaugeMax), step: 5)
-                Toggle(model.t(.blinkNearMax), isOn: $model.settings.blinkNearMax)
-                ColorPicker(model.t(.colorWarn), selection: hexBinding(warnBinding), supportsOpacity: false)
-            } header: {
-                Text(model.t(.gaugeSection))
-            } footer: {
-                Text(model.t(.gaugeHint))
             }
 
             Section {
