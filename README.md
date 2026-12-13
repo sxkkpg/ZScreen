@@ -34,14 +34,15 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 - ล็อกจอเมื่อไหร่ จอรถกลับเป็นหน้าปัดเอง
 
 **ปรับแต่ง**
-- หน้าปัด 5 แบบ: คลาสสิก, ตัวเลขใหญ่, มินิมอล, เข็มวงโค้ง, สปอร์ต (แถบ LED แบบรถมอเตอร์ไซค์)
-- ชุดสีสำเร็จ 13 แบบ และธีมยอดนิยมจาก GitHub อีก 7 แบบ
+- หน้าปัด 6 แบบ: สปอร์ต (แถบ LED แบบมอเตอร์ไซค์), วงแหวน, เข็มวงโค้ง, มินิมอล, ตัวเลขใหญ่, คลาสสิก
+- ชุดสีสำเร็จ 13 แบบ
 - บันทึกธีมของตัวเองได้ เลือกสีทีละส่วน ลายพื้นหลัง 5 แบบ หรือใช้รูปของตัวเอง
 - แอนิเมชันต้อนรับตอนเชื่อมต่อ: ขีดความเร็วกวาดขึ้นสุดแล้วลง เหมือนตอนบิดกุญแจ
 - ฟอนต์ 4 แบบ, km/h หรือ mph, เตือนความเร็วเกิน, ธีมแอปมืด/สว่าง, ภาษาไทยและอังกฤษ
 
 **ใช้ง่าย**
-- สแกน QR แล้วแอปคัดลอกรหัส Wi-Fi ให้ และเริ่มหาจอรถเอง
+- สแกน QR แล้วแอปปรับแสงกล้องให้เอง คัดลอกรหัส Wi-Fi ให้ และเริ่มหาจอรถเอง
+- หน้าตาแอปขาวดำ เรียบ ไอคอนเป็น SVG ทั้งหมด
 - หลุดแล้วต่อกลับเอง ค่าภาพตั้งไว้ให้ดีที่สุดแล้ว ไม่ต้องปรับ
 
 ## 📱 ต้องมีอะไรบ้าง
@@ -79,13 +80,13 @@ Get-AppxPackage -AllUsers *iTunes* | Remove-AppxPackage -AllUsers
 
 **ที่รถ (ทำครั้งเดียว)**
 1. เปิดเมนูฉายจอบนรถจนขึ้น QR
-2. กด **สแกน QR** ถ้าจอรถสว่างจนกล้องจับไม่ติด ให้เลื่อนแสงกล้องลง หรือถ่ายรูปจอแล้วกด "จากรูป"
+2. กด **สแกน QR** แอปปรับแสงและซูมให้เอง ถ้ายังไม่ติด ถ่ายรูปจอแล้วกด "จากรูป"
 3. แอปคัดลอกรหัส Wi-Fi ให้แล้ว ไปที่ ตั้งค่า › Wi-Fi เลือก Wi-Fi ของรถแล้ววางรหัส
 4. กลับมาที่แอป รอให้ขึ้น **LIVE**
 
 **ครั้งต่อไป** ติดรถ แล้วเปิดแอป
 
-**Mirror** เชื่อมต่อให้ขึ้น LIVE ก่อน แล้วไปแท็บ Mirror › แตะปุ่มวงกลม › เลือก ZScreen › Start Broadcast จากนั้นหมุน iPhone เป็นแนวนอน
+**Mirror** เชื่อมต่อให้ขึ้น LIVE ก่อน แล้วไปแท็บ Mirror › **เริ่มแชร์จอ** › Start Broadcast จากนั้นเปิดแอปไหนก็ได้
 
 **ปรับหน้าปัด** ตั้งค่า › หน้าปัดบนจอรถ มีภาพตัวอย่างและปุ่มดูแอนิเมชันต้อนรับ
 
@@ -151,15 +152,6 @@ python dash_test.py
 - [RideScreen AA](https://github.com/mgb1982/ridescreen-aa) โดย mgb1982 ซึ่งเพิ่มการรองรับ Zontes
 - [Zoontes_Navigate](https://github.com/james0058/Zoontes_Navigate) ส่วน Swift ของโปรโตคอลที่ใช้เป็นฐาน
 
-ธีมจากชุมชนดัดแปลงจากชุดสีโอเพนซอร์ส (ปรับพื้นหลังให้มืดลงสำหรับขี่กลางคืน):
-[Nord](https://github.com/nordtheme/nord) (MIT),
-[Dracula](https://github.com/dracula/dracula-theme) (MIT),
-[Catppuccin](https://github.com/catppuccin/catppuccin) (MIT),
-[Tokyo Night](https://github.com/folke/tokyonight.nvim) (Apache-2.0),
-[Gruvbox](https://github.com/morhetz/gruvbox) (MIT),
-[Rosé Pine](https://github.com/rose-pine/rose-pine-theme) (MIT),
-[One Dark](https://github.com/atom/atom/tree/master/packages/one-dark-syntax) (MIT)
-
 ## 📄 สัญญาอนุญาต
 
 GNU AGPL-3.0 เหมือนโปรเจกต์ต้นทาง ([LICENSE](LICENSE)) ใช้ แก้ และแจกต่อได้ แต่ต้องเปิดซอร์สภายใต้เงื่อนไขเดียวกัน
@@ -175,8 +167,8 @@ GNU AGPL-3.0 เหมือนโปรเจกต์ต้นทาง ([LICE
 screen to motorcycle TFT dashes that use EasyConn/Carbit (the ones that show a pairing QR code).
 It is built for the Zontes 125X/150X.
 
-- Scan the QR once and join the bike's Wi-Fi (the password is copied for you). After that, opening the app is enough.
-- Five dashboard layouts, including an arc gauge and a motorcycle-style LED bar. There are 13 presets, 7 themes adapted from popular GitHub palettes, and your own saved themes.
+- Scan the QR once (the camera sweeps exposure on its own) and join the bike's Wi-Fi (the password is copied for you). After that, opening the app is enough.
+- Six dashboard layouts, including a motorcycle-style LED bar, a ring and an arc gauge. There are 13 colour presets plus your own saved themes.
 - A welcome sweep plays when the bike connects.
 - Mirror rides on the link that is already open: the broadcast extension hands its H.264 to the app over loopback, so the bike never has to reconnect.
 - Streaming keeps going with the phone locked. A small software H.264 encoder (I_PCM + P_Skip) takes over when iOS takes the hardware encoder away.

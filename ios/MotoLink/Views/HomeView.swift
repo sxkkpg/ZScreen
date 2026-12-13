@@ -6,7 +6,7 @@ struct HomeView: View {
     @State private var scanning = false
     @State private var showConnected = false
 
-    private var accent: Color { Color(hex: model.settings.appAccentHex) }
+    private var accent: Color { .primary }
 
     var body: some View {
         NavigationStack {
@@ -19,7 +19,6 @@ struct HomeView: View {
                     } else if needsSetup {
                         setupPanel.transition(.opacity)
                     }
-                    tipPanel
                 }
                 .padding(16)
                 .animation(.spring(response: 0.45, dampingFraction: 0.85), value: model.isRunning)
@@ -95,7 +94,7 @@ struct HomeView: View {
 
             TimelineView(.periodic(from: .now, by: 2)) { context in
                 if let hint = model.statusHint(now: context.date) {
-                    Label(hint, systemImage: "info.circle")
+                    Label(hint, image: "i-info")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -103,7 +102,7 @@ struct HomeView: View {
                 }
             }
             if !model.dash.name.isEmpty {
-                Label("\(model.dash.name) · \(model.dash.captureWidth)×\(model.dash.captureHeight)", systemImage: "display")
+                Label("\(model.dash.name) · \(model.dash.captureWidth)×\(model.dash.captureHeight)", image: "i-display")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if model.state != .streaming && model.previewIsSample {
@@ -124,29 +123,29 @@ struct HomeView: View {
     private var controls: some View {
         VStack(spacing: 10) {
             if model.isRunning {
-                Button { model.stop() } label: { Label(model.t(.stop), systemImage: "stop.fill") }
+                Button { model.stop() } label: { Label(model.t(.stop), image: "i-stop") }
                     .buttonStyle(FilledButtonStyle(color: .red))
                 HStack(spacing: 10) {
-                    Button { model.toggleDim() } label: { Label(model.t(.dim), systemImage: "moon.fill") }
-                    Button { model.resetTrip() } label: { Label(model.t(.resetTrip), systemImage: "arrow.counterclockwise") }
+                    Button { model.toggleDim() } label: { Label(model.t(.dim), image: "i-moon") }
+                    Button { model.resetTrip() } label: { Label(model.t(.resetTrip), image: "i-reset") }
                 }
                 .buttonStyle(TonalButtonStyle())
             } else if model.qr == nil && model.bikeHost.isEmpty {
-                Button { scanning = true } label: { Label(model.t(.scanQR), systemImage: "qrcode.viewfinder") }
-                    .buttonStyle(FilledButtonStyle(color: accent))
+                Button { scanning = true } label: { Label(model.t(.scanQR), image: "i-qr") }
+                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
             } else {
-                Button { model.startBike() } label: { Label(model.t(.connect), systemImage: "bolt.horizontal.fill") }
-                    .buttonStyle(FilledButtonStyle(color: accent))
+                Button { model.startBike() } label: { Label(model.t(.connect), image: "i-bolt") }
+                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
             }
         }
     }
 
     private var stats: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            StatTile(icon: "speedometer", title: model.t(.speed), value: speedText)
-            StatTile(icon: "map", title: model.t(.trip), value: tripText)
+            StatTile(icon: "i-gauge", title: model.t(.speed), value: speedText)
+            StatTile(icon: "i-map", title: model.t(.trip), value: tripText)
             StatTile(icon: batteryIcon, title: model.t(.phone), value: batteryText)
-            StatTile(icon: "waveform.path.ecg", title: model.t(.sending), value: "\(model.fps) fps · \(model.kbps) kbps")
+            StatTile(icon: "i-pulse", title: model.t(.sending), value: "\(model.fps) fps · \(model.kbps) kbps")
         }
     }
 
@@ -168,18 +167,18 @@ struct HomeView: View {
         let b = model.snapshot.battery
         guard b >= 0 else { return "—" }
         let mode = model.hardwareEncoder ? "" : " · \(model.t(.screenOff))"
-        return "\(b)%\(model.snapshot.charging ? " ⚡" : "")\(mode)"
+        return "\(b)%\(mode)"
     }
 
     private var batteryIcon: String {
-        if model.snapshot.charging { return "battery.100.bolt" }
+        if model.snapshot.charging { return "i-battery-charging" }
         let b = model.snapshot.battery
         switch b {
-        case ..<0: return "battery.0"
-        case ..<25: return "battery.25"
-        case ..<60: return "battery.50"
-        case ..<90: return "battery.75"
-        default: return "battery.100"
+        case ..<0: return "i-battery-0"
+        case ..<25: return "i-battery-25"
+        case ..<60: return "i-battery-50"
+        case ..<90: return "i-battery-75"
+        default: return "i-battery-100"
         }
     }
 
@@ -209,7 +208,7 @@ struct HomeView: View {
                     .fill(done ? Color.green : Color(.tertiarySystemGroupedBackground))
                     .frame(width: 28, height: 28)
                 if done {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                    Icon("i-check", size: 14).foregroundStyle(Color(.systemBackground))
                         .transition(.scale.combined(with: .opacity))
                 } else {
                     Text("\(n)").font(.caption.weight(.bold))
@@ -221,27 +220,6 @@ struct HomeView: View {
             trailing().font(.subheadline.weight(.semibold))
         }
     }
-
-    private var tipPanel: some View {
-        VStack(spacing: 12) {
-            Panel {
-                Label(model.t(.lockTipTitle), systemImage: "lock.iphone").font(.headline)
-                Text(model.t(.lockTipBody)).font(.footnote).foregroundStyle(.secondary)
-            }
-            NavigationLink { HelpView() } label: {
-                HStack {
-                    IconLabel(title: model.t(.helpLink), icon: "questionmark", color: .blue)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }
-            .buttonStyle(.plain)
-        }
-    }
 }
 
 struct ConnectedBadge: View {
@@ -251,9 +229,8 @@ struct ConnectedBadge: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 44, weight: .bold))
-                .foregroundStyle(.white, color)
+            Icon("i-check-circle", size: 48)
+                .foregroundStyle(.white)
                 .scaleEffect(pop ? 1 : 0.4)
                 .rotationEffect(.degrees(pop ? 0 : -30))
             Text(text)

@@ -32,7 +32,7 @@ struct DashDesignView: View {
                         introStart = nil
                     }
                 } label: {
-                    Label(model.t(.replayIntro), systemImage: "play.circle.fill")
+                    Label(model.t(.replayIntro), image: "i-play")
                 }
                 .disabled(introStart != nil)
             } header: {
@@ -52,22 +52,6 @@ struct DashDesignView: View {
             }
 
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(DashTheme.community) { theme in
-                            Button { pick(theme) } label: { swatch(theme) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            } header: {
-                Text(model.t(.communityThemes))
-            } footer: {
-                Text(model.t(.communityThemesHint))
-            }
-
-            Section {
                 if !model.settings.customThemes.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
@@ -78,7 +62,7 @@ struct DashDesignView: View {
                                         Button(role: .destructive) {
                                             withAnimation { model.settings.customThemes.removeAll { $0.id == mine.id } }
                                         } label: {
-                                            Label(model.t(.deleteTheme), systemImage: "trash")
+                                            Label(model.t(.deleteTheme), image: "i-trash")
                                         }
                                     }
                             }
@@ -89,7 +73,7 @@ struct DashDesignView: View {
                 Button {
                     withAnimation { saveCurrentTheme() }
                 } label: {
-                    Label(model.t(.saveTheme), systemImage: "plus.circle.fill")
+                    Label(model.t(.saveTheme), image: "i-plus")
                 }
                 .disabled(model.settings.customThemes.count >= 12)
             } header: {
@@ -113,6 +97,7 @@ struct DashDesignView: View {
                     Text(model.t(.layoutMinimal)).tag(AppSettings.DashLayout.minimal)
                     Text(model.t(.layoutArc)).tag(AppSettings.DashLayout.arc)
                     Text(model.t(.layoutSport)).tag(AppSettings.DashLayout.sport)
+                    Text(model.t(.layoutRing)).tag(AppSettings.DashLayout.ring)
                 }
                 Picker(model.t(.bgStyle), selection: $model.settings.backgroundStyle) {
                     Text(model.t(.bgSolid)).tag(AppSettings.BackgroundStyle.solid)
@@ -148,7 +133,7 @@ struct DashDesignView: View {
 
             Section {
                 PhotosPicker(selection: $photo, matching: .images) {
-                    Label(model.t(.choosePhoto), systemImage: "photo")
+                    Label(model.t(.choosePhoto), image: "i-picture")
                 }
                 if model.settings.hasBackgroundImage {
                     VStack(alignment: .leading) {
@@ -213,7 +198,7 @@ struct DashDesignView: View {
             }
             .frame(width: 72, height: 44)
             .overlay(RoundedRectangle(cornerRadius: 10)
-                .stroke(selected ? Color(hex: model.settings.appAccentHex) : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
+                .stroke(selected ? Color.primary : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
             Text(t.title).font(.caption2).lineLimit(1)
         }
     }

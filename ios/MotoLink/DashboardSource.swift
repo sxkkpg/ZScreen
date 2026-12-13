@@ -175,9 +175,12 @@ final class DashboardSource: FrameSource {
         case .sport:
             let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
             drawSport(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
+        case .ring:
+            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            drawRing(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         }
 
-        let ownGauge = st.layout == .arc || st.layout == .sport
+        let ownGauge = st.layout == .arc || st.layout == .sport || st.layout == .ring
         if st.showSpeedBar && !ownGauge && (s.hasFix || st.layout != .classic) {
             let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
             speedBar(ctx, barRect(st.layout, area), fraction: fraction, style: st, over: over)
@@ -192,7 +195,7 @@ final class DashboardSource: FrameSource {
             let msg = L.dashWaitGPS.text(st.language)
             let size = area.height * 0.07
             switch st.layout {
-            case .arc:
+            case .arc, .ring:
                 let mw = textWidth(msg, size: size, font: st.font, weight: .semibold)
                 text(ctx, msg, size: size, color: st.accent, x: area.midX - mw / 2, y: area.minY + area.height * 0.10,
                      font: st.font, weight: .semibold)
@@ -279,7 +282,7 @@ final class DashboardSource: FrameSource {
             out.append(("\(L.dashMax.text(lang)) \(displaySpeed(s.maxKmh, st.unit))", st.secondary))
         }
         if st.showBattery && s.battery >= 0 {
-            let label = "\(L.dashBattery.text(lang)) \(s.battery)%\(s.charging ? " ⚡" : "")"
+            let label = "\(L.dashBattery.text(lang)) \(s.battery)%\(s.charging ? " ϟ" : "")"
             out.append((label, s.battery <= 20 && !s.charging ? st.alert : st.secondary))
         }
         return out
@@ -292,7 +295,7 @@ final class DashboardSource: FrameSource {
         switch layout {
         case .classic: return CGRect(x: a.minX + w * 0.05, y: a.minY + h * 0.90, width: w * 0.90, height: h * 0.055)
         case .bigSpeed: return CGRect(x: a.minX + w * 0.15, y: a.minY + h * 0.08, width: w * 0.70, height: h * 0.05)
-        case .minimal, .arc, .sport: return CGRect(x: a.minX + w * 0.20, y: a.minY + h * 0.03, width: w * 0.60, height: h * 0.045)
+        case .minimal, .arc, .sport, .ring: return CGRect(x: a.minX + w * 0.20, y: a.minY + h * 0.03, width: w * 0.60, height: h * 0.045)
         }
     }
 
@@ -504,6 +507,62 @@ final class DashboardSource: FrameSource {
         for line in infoLines(s, st) {
             text(ctx, line.0, size: h * 0.06, color: line.1, x: col, y: y, font: st.font, weight: .semibold)
             y -= h * 0.08
+        }
+    }
+
+    private static func drawRing(_ ctx: CGContext, _ a: CGRect, _ s: DashSnapshot, _ st: DashStyle, _ time: Date,
+                                 _ speed: String, _ unit: String, _ color: CGColor, fraction: Double, over: Bool) {
+        let w = a.width, h = a.height
+        let c = CGPoint(x: a.midX, y: a.minY + h * 0.48)
+        let radius = min(h * 0.42, w * 0.30)
+        let lineW = h * 0.07
+        let start = CGFloat(225.0 * .pi / 180)
+        let sweep = CGFloat(270.0 * .pi / 180)
+        let f = CGFloat(min(max(fraction, 0), 1))
+        let hotFrom: CGFloat = 0.85
+
+        ctx.setLineCap(.round)
+        ctx.setLineWidth(lineW)
+        ctx.setStrokeColor(st.secondary.copy(alpha: 0.18) ?? st.secondary)
+        ctx.addArc(center: c, radius: radius, startAngle: start, endAngle: start - sweep, clockwise: true)
+        ctx.strokePath()
+
+        if f > 0 {
+            let coolEnd = over ? 0 : min(f, hotFrom)
+            if coolEnd > 0 {
+                ctx.setStrokeColor(st.accent)
+                ctx.addArc(center: c, radius: radius, startAngle: start, endAngle: start - sweep * coolEnd, clockwise: true)
+                ctx.strokePath()
+            }
+            if over || f > hotFrom {
+                let from = over ? 0 : hotFrom
+                ctx.setStrokeColor(st.alert)
+                ctx.addArc(center: c, radius: radius, startAngle: start - sweep * from, endAngle: start - sweep * f, clockwise: true)
+                ctx.strokePath()
+            }
+        }
+
+        let ns = h * 0.30
+        let nw = textWidth(speed, size: ns, font: st.font, weight: .heavy)
+        text(ctx, speed, size: ns, color: color, x: c.x - nw / 2, y: c.y - h * 0.07, font: st.font, weight: .heavy)
+        let us = h * 0.065
+        let uw = textWidth(unit, size: us, font: st.font, weight: .semibold)
+        text(ctx, unit, size: us, color: st.secondary, x: c.x - uw / 2, y: c.y - h * 0.18, font: st.font, weight: .semibold)
+
+        var ly = a.maxY - h * 0.16
+        if st.showClock {
+            text(ctx, clock(time, st.clock24h), size: h * 0.12, color: st.text, x: a.minX + w * 0.03, y: ly, font: st.font, weight: .bold)
+            ly -= h * 0.11
+        }
+        if st.showHeading {
+            text(ctx, heading(s.heading), size: h * 0.075, color: st.accent, x: a.minX + w * 0.03, y: ly, font: st.font, weight: .bold)
+        }
+        var ry = a.maxY - h * 0.14
+        for line in infoLines(s, st) {
+            let ls = h * 0.06
+            let lw = textWidth(line.0, size: ls, font: st.font, weight: .semibold)
+            text(ctx, line.0, size: ls, color: line.1, x: a.maxX - w * 0.03 - lw, y: ry, font: st.font, weight: .semibold)
+            ry -= h * 0.09
         }
     }
 

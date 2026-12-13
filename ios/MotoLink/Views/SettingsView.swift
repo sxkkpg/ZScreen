@@ -8,13 +8,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                bike
                 connection
-                look
+                app
                 permissions
                 support
                 Section {
                     NavigationLink { AdvancedSettingsView() } label: {
-                        IconLabel(title: model.t(.advanced), icon: "slider.horizontal.3", color: .gray)
+                        IconLabel(title: model.t(.advanced), icon: "i-sliders", color: .gray)
                     }
                 } footer: {
                     Text("\(AppInfo.name) \(AppInfo.version)")
@@ -36,63 +37,69 @@ struct SettingsView: View {
     private var connection: some View {
         Section(model.t(.connection)) {
             Button { scanning = true } label: {
-                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "qrcode.viewfinder", color: .orange)
+                IconLabel(title: model.qr == nil ? model.t(.scanQR) : model.t(.rescan), icon: "i-qr", color: .orange)
             }
             .foregroundStyle(.primary)
             if let qr = model.qr {
                 LabeledContent {
                     Text(qr.ssid).foregroundStyle(.secondary)
                 } label: {
-                    IconLabel(title: model.t(.bikeWifi), icon: "wifi", color: .blue)
+                    IconLabel(title: model.t(.bikeWifi), icon: "i-wifi", color: .blue)
                 }
                 Button { model.copyPassword() } label: {
-                    IconLabel(title: model.t(.copyPassword), icon: "doc.on.doc", color: .gray)
+                    IconLabel(title: model.t(.copyPassword), icon: "i-copy", color: .gray)
                 }
                 .foregroundStyle(.primary)
             }
             Toggle(isOn: $model.settings.autoConnect) {
-                IconLabel(title: model.t(.autoConnect), icon: "bolt.horizontal.fill", color: .green)
+                IconLabel(title: model.t(.autoConnect), icon: "i-bolt", color: .green)
             }
             Toggle(isOn: $model.settings.keepScreenOn) {
-                IconLabel(title: model.t(.keepScreenOn), icon: "sun.max.fill", color: .yellow)
+                IconLabel(title: model.t(.keepScreenOn), icon: "i-sun", color: .yellow)
             }
         }
     }
 
-    private var look: some View {
+    private var bike: some View {
         Section {
             NavigationLink { DashDesignView() } label: {
-                IconLabel(title: model.t(.dashSection), icon: "gauge.with.dots.needle.67percent", color: Color(hex: model.settings.theme.accent))
+                IconLabel(title: model.t(.dashSection), icon: "i-gauge", color: .primary)
             }
+            Picker(selection: $model.fit) {
+                Text(model.t(.fitFit)).tag(PixelScaler.Fit.fit.rawValue)
+                Text(model.t(.fitFill)).tag(PixelScaler.Fit.fill.rawValue)
+            } label: {
+                IconLabel(title: model.t(.mirrorPicture), icon: "i-mirror", color: .primary)
+            }
+            Toggle(isOn: $model.flipRotation) {
+                IconLabel(title: model.t(.flipRotation), icon: "i-reset", color: .primary)
+            }
+            Toggle(isOn: $model.settings.dashWhenMirrorStops) {
+                IconLabel(title: model.t(.mirrorFallback), icon: "i-lock", color: .primary)
+            }
+        } header: {
+            Text(model.t(.bikeSection))
+        } footer: {
+            Text(model.t(.mirrorRotateHint))
+        }
+    }
+
+    private var app: some View {
+        Section(model.t(.appSection)) {
             Picker(selection: $model.settings.appearance) {
                 Text(model.t(.appearanceSystem)).tag(AppSettings.Appearance.system)
                 Text(model.t(.appearanceDark)).tag(AppSettings.Appearance.dark)
                 Text(model.t(.appearanceLight)).tag(AppSettings.Appearance.light)
             } label: {
-                IconLabel(title: model.t(.appearance), icon: "circle.lefthalf.filled", color: .indigo)
+                IconLabel(title: model.t(.appearance), icon: "i-contrast", color: .primary)
             }
             Picker(selection: $model.settings.language) {
                 Text(model.t(.languageSystem)).tag(AppSettings.Language.system)
                 Text("ไทย").tag(AppSettings.Language.th)
                 Text("English").tag(AppSettings.Language.en)
             } label: {
-                IconLabel(title: model.t(.language), icon: "character.bubble", color: .blue)
+                IconLabel(title: model.t(.language), icon: "i-language", color: .primary)
             }
-            Picker(selection: $model.settings.fontStyle) {
-                Text(model.t(.fontStandard)).tag(AppSettings.FontStyle.standard)
-                Text(model.t(.fontRounded)).tag(AppSettings.FontStyle.rounded)
-                Text(model.t(.fontMono)).tag(AppSettings.FontStyle.mono)
-                Text(model.t(.fontCondensed)).tag(AppSettings.FontStyle.condensed)
-            } label: {
-                IconLabel(title: model.t(.font), icon: "textformat", color: .pink)
-            }
-            ColorPicker(selection: hexBinding($model.settings.appAccentHex), supportsOpacity: false) {
-                IconLabel(title: model.t(.appColor), icon: "paintpalette.fill", color: Color(hex: model.settings.appAccentHex))
-            }
-        } header: {
-            Text(model.t(.lookSection))
-        } footer: {
-            Text(model.t(.appFontNote))
         }
     }
 
@@ -110,14 +117,14 @@ struct SettingsView: View {
     private var support: some View {
         Section(model.t(.support)) {
             NavigationLink { HelpView() } label: {
-                IconLabel(title: model.t(.helpTitle), icon: "questionmark", color: .blue)
+                IconLabel(title: model.t(.helpTitle), icon: "i-help", color: .blue)
             }
             Button { model.onboarded = false } label: {
-                IconLabel(title: model.t(.showOnboarding), icon: "sparkles", color: .purple)
+                IconLabel(title: model.t(.showOnboarding), icon: "i-sparkle", color: .purple)
             }
             .foregroundStyle(.primary)
             NavigationLink { AboutView() } label: {
-                IconLabel(title: model.t(.about), icon: "info", color: .gray)
+                IconLabel(title: model.t(.about), icon: "i-info", color: .gray)
             }
         }
     }
@@ -131,11 +138,11 @@ struct AdvancedSettingsView: View {
         Form {
             Section {
                 if model.usesRecommendedVideo {
-                    Label(model.t(.recommendedActive), systemImage: "checkmark.seal.fill")
+                    Label(model.t(.recommendedActive), image: "i-check-circle")
                         .foregroundStyle(.green)
                 } else {
                     Button { model.useRecommendedVideo() } label: {
-                        IconLabel(title: model.t(.recommendedVideo), icon: "wand.and.stars", color: .green)
+                        IconLabel(title: model.t(.recommendedVideo), icon: "i-wand", color: .green)
                     }
                     .foregroundStyle(.primary)
                 }
@@ -162,16 +169,16 @@ struct AdvancedSettingsView: View {
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    IconLabel(title: model.t(.bikeIP), icon: "network", color: .teal)
+                    IconLabel(title: model.t(.bikeIP), icon: "i-network", color: .teal)
                 }
                 NavigationLink { LogView() } label: {
-                    IconLabel(title: model.t(.log), icon: "doc.text.magnifyingglass", color: .gray)
+                    IconLabel(title: model.t(.log), icon: "i-log", color: .gray)
                 }
             }
 
             Section {
                 Button(role: .destructive) { confirmReset = true } label: {
-                    IconLabel(title: model.t(.resetSettings), icon: "arrow.counterclockwise", color: .red)
+                    IconLabel(title: model.t(.resetSettings), icon: "i-reset", color: .red)
                 }
             }
         }

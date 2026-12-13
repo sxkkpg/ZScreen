@@ -18,7 +18,7 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon)
+            Label(title, image: icon)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value)
@@ -37,12 +37,13 @@ struct StatTile: View {
 
 struct FilledButtonStyle: ButtonStyle {
     var color: Color
+    var text: Color = .white
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(.white)
+            .foregroundStyle(text)
             .background(color.opacity(configuration.isPressed ? 0.8 : 1),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -71,7 +72,7 @@ struct PermissionRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: ok ? "checkmark.circle.fill" : "circle")
+            Icon(ok ? "i-check-circle" : "i-circle", size: 22)
                 .foregroundStyle(ok ? Color.green : Color.secondary)
             Text(title).font(.subheadline)
             Spacer()
@@ -129,12 +130,10 @@ struct IconLabel: View {
         Label {
             Text(title)
         } icon: {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(.white)
+            Icon(icon, size: 18)
+                .foregroundStyle(.primary)
                 .frame(width: 30, height: 30)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
 }
@@ -148,9 +147,9 @@ struct StepLine: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(.systemBackground))
                 .frame(width: 24, height: 24)
-                .background(accent, in: Circle())
+                .background(Color.primary, in: Circle())
             Text(text)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -172,4 +171,26 @@ extension View {
             self
         }
     }
+}
+
+struct Icon: View {
+    let name: String
+    var size: CGFloat = 20
+
+    init(_ name: String, size: CGFloat = 20) {
+        self.name = name
+        self.size = size
+    }
+
+    var body: some View {
+        Image(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+    }
+}
+
+extension Color {
+    static let mono = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.6, alpha: 1) : .black })
 }

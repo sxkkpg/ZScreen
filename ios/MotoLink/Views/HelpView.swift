@@ -13,15 +13,15 @@ struct HelpView: View {
     }
 
     private let topics: [Topic] = [
-        Topic(question: .q1, answer: .a1, icon: "antenna.radiowaves.left.and.right", color: .orange),
-        Topic(question: .q2, answer: .a2, icon: "qrcode.viewfinder", color: .blue),
-        Topic(question: .q3, answer: .a3, icon: "waveform.path.ecg", color: .purple),
-        Topic(question: .q4, answer: .a4, icon: "lock.iphone", color: .green),
-        Topic(question: .q9, answer: .a9, icon: "exclamationmark.triangle", color: .pink),
-        Topic(question: .q5, answer: .a5, icon: "rectangle.on.rectangle", color: .teal),
-        Topic(question: .q6, answer: .a6, icon: "calendar.badge.clock", color: .red),
-        Topic(question: .q7, answer: .a7, icon: "battery.50", color: .yellow),
-        Topic(question: .q8, answer: .a8, icon: "lock.shield", color: .gray),
+        Topic(question: .q1, answer: .a1, icon: "i-broadcast", color: .orange),
+        Topic(question: .q2, answer: .a2, icon: "i-qr", color: .blue),
+        Topic(question: .q3, answer: .a3, icon: "i-pulse", color: .purple),
+        Topic(question: .q4, answer: .a4, icon: "i-lock", color: .green),
+        Topic(question: .q9, answer: .a9, icon: "i-warning", color: .pink),
+        Topic(question: .q5, answer: .a5, icon: "i-mirror", color: .teal),
+        Topic(question: .q6, answer: .a6, icon: "i-calendar", color: .red),
+        Topic(question: .q7, answer: .a7, icon: "i-battery-50", color: .yellow),
+        Topic(question: .q8, answer: .a8, icon: "i-shield", color: .gray),
     ]
 
     var body: some View {
@@ -44,7 +44,7 @@ struct HelpView: View {
             }
             Section {
                 NavigationLink { LogView() } label: {
-                    IconLabel(title: model.t(.log), icon: "doc.text.magnifyingglass", color: .gray)
+                    IconLabel(title: model.t(.log), icon: "i-log", color: .gray)
                 }
             }
         }

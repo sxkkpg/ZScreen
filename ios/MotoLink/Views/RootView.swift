@@ -6,22 +6,21 @@ struct RootView: View {
     @State private var tab = 0
     @State private var splash = true
 
-    private var accent: Color { Color(hex: model.settings.appAccentHex) }
+    private var accent: Color { .primary }
 
     var body: some View {
         TabView(selection: $tab) {
             HomeView()
-                .tabItem { Label(model.t(.tabHome), systemImage: "gauge.with.dots.needle.67percent") }
+                .tabItem { Label(model.t(.tabHome), image: "i-gauge") }
                 .tag(0)
             MirrorView()
-                .tabItem { Label(model.t(.tabMirror), systemImage: "rectangle.on.rectangle") }
+                .tabItem { Label(model.t(.tabMirror), image: "i-mirror") }
                 .tag(1)
             SettingsView()
-                .tabItem { Label(model.t(.tabSettings), systemImage: "gearshape") }
+                .tabItem { Label(model.t(.tabSettings), image: "i-settings") }
                 .tag(2)
         }
-        .tint(accent)
-        .appFont(model.settings.fontStyle)
+        .tint(Color.mono)
         .preferredColorScheme(model.settings.colorScheme)
         .overlay(alignment: .bottom) {
             if let toast = model.toast { ToastView(text: toast) }
@@ -40,8 +39,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !model.onboarded }, set: { model.onboarded = !$0 })) {
             OnboardingView()
                 .environmentObject(model)
-                .tint(accent)
-                .appFont(model.settings.fontStyle)
+                .tint(Color.mono)
                 .preferredColorScheme(model.settings.colorScheme)
         }
         .onChange(of: tab) { t in
@@ -49,7 +47,7 @@ struct RootView: View {
         }
         .overlay {
             if splash {
-                SplashView(accent: accent)
+                SplashView(accent: .white)
                     .transition(.opacity)
                     .task {
                         try? await Task.sleep(nanoseconds: 1_100_000_000)

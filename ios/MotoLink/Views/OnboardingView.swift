@@ -5,7 +5,7 @@ struct OnboardingView: View {
     @State private var page = 0
     @State private var appeared = false
 
-    private var accent: Color { Color(hex: model.settings.appAccentHex) }
+    private var accent: Color { .primary }
 
     var body: some View {
         ZStack {
@@ -36,10 +36,10 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 32)
             VStack(alignment: .leading, spacing: 14) {
-                feature("gauge.with.dots.needle.33percent", model.t(.obF1))
-                feature("lock.iphone", model.t(.obF2))
-                feature("map", model.t(.obF3))
-                feature("paintpalette", model.t(.obF4))
+                feature("i-gauge", model.t(.obF1))
+                feature("i-lock", model.t(.obF2))
+                feature("i-map", model.t(.obF3))
+                feature("i-palette", model.t(.obF4))
             }
             .padding(.horizontal, 32)
             Spacer()
@@ -50,7 +50,7 @@ struct OnboardingView: View {
             .pickerStyle(.segmented)
             .frame(width: 220)
             Button(model.t(.obStart)) { page = 1 }
-                .buttonStyle(FilledButtonStyle(color: accent))
+                .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
         }
@@ -66,13 +66,13 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             VStack(spacing: 12) {
-                permission("network", model.t(.permNetwork), model.t(.obNetDetail), ok: model.localNetworkAsked) {
+                permission("i-network", model.t(.permNetwork), model.t(.obNetDetail), ok: model.localNetworkAsked) {
                     model.requestLocalNetwork()
                 }
-                permission("location.fill", model.t(.permLocation), model.t(.obLocDetail), ok: model.locationOK) {
+                permission("i-location", model.t(.permLocation), model.t(.obLocDetail), ok: model.locationOK) {
                     model.requestLocation()
                 }
-                permission("camera.fill", model.t(.permCamera), model.t(.obCamDetail), ok: model.cameraOK) {
+                permission("i-camera", model.t(.permCamera), model.t(.obCamDetail), ok: model.cameraOK) {
                     model.requestCamera()
                 }
             }
@@ -80,7 +80,7 @@ struct OnboardingView: View {
             Spacer()
             VStack(spacing: 10) {
                 Button(model.t(.obAllowAll)) { model.requestAll() }
-                    .buttonStyle(FilledButtonStyle(color: accent))
+                    .buttonStyle(FilledButtonStyle(color: .primary, text: Color(.systemBackground)))
                 Button(model.t(.obDone)) { model.onboarded = true }
                     .buttonStyle(TonalButtonStyle())
             }
@@ -91,7 +91,7 @@ struct OnboardingView: View {
 
     private func feature(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.title3).foregroundStyle(accent).frame(width: 30)
+            Icon(icon, size: 24).foregroundStyle(.primary).frame(width: 30)
             Text(text).font(.subheadline)
         }
     }
@@ -99,8 +99,7 @@ struct OnboardingView: View {
     private func permission(_ icon: String, _ title: String, _ detail: String, ok: Bool,
                             action: @escaping () -> Void) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.title3)
+            Icon(icon, size: 22)
                 .frame(width: 36, height: 36)
                 .foregroundStyle(ok ? Color.white : accent)
                 .background(ok ? Color.green : Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
@@ -110,7 +109,7 @@ struct OnboardingView: View {
             }
             Spacer()
             if ok {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                Icon("i-check-circle", size: 24).foregroundStyle(.green)
             } else {
                 Button(model.t(.allow), action: action).font(.subheadline.weight(.semibold))
             }

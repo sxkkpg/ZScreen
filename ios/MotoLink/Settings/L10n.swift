@@ -12,13 +12,13 @@ enum L: String {
     case stIdle, stProbing, stWaiting, stHandshake, stStreaming, stFailed
 
     case mirrorTitle, mirrorBody, mirrorPicture, fitFit, fitFill, flipRotation, mirrorRotateHint
-    case mirrorConnectFirst, mirrorOnLink
+    case mirrorConnectFirst, mirrorOnLink, mirrorStart, mirrorStopShare, bikeSection, appSection
     case mirrorLimitTitle, mirrorLimitBody, mirrorFallback, mirrorFallbackHint, mirrorActive, mirrorInactive
 
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
-    case communityThemes, communityThemesHint
+    case layoutRing
     case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
     case unit, clock24, fields, fieldClock, fieldHeading, fieldTrip, fieldMax, fieldBattery, fieldSpeedBar, welcomeAnim
@@ -99,7 +99,7 @@ enum L: String {
         .stStreaming: ("กำลังส่งภาพขึ้นจอรถ", "Streaming to the bike"),
         .stFailed: ("ผิดพลาด", "Error"),
 
-        .mirrorTitle: ("ส่งทั้งหน้าจอ iPhone ขึ้นจอรถ", "Show your whole iPhone screen on the bike"),
+        .mirrorTitle: ("แชร์หน้าจอ iPhone ขึ้นจอรถ", "Share your iPhone screen on the bike"),
         .mirrorBody: ("เหมาะกับ Google Maps, Apple Maps, Waze แตะปุ่มด้านล่าง เลือก ZScreen แล้วกด Start Broadcast",
                       "Good for Google Maps, Apple Maps or Waze. Tap the button below, pick ZScreen, then Start Broadcast."),
         .mirrorPicture: ("ภาพ", "Picture"),
@@ -157,8 +157,7 @@ enum L: String {
         .bgGlow: ("แสงเรือง", "Glow"),
         .bgCarbon: ("ลายคาร์บอน", "Carbon"),
         .bgGrid: ("ตาราง", "Grid"),
-        .communityThemes: ("ธีมยอดนิยมจาก GitHub", "Popular themes from GitHub"),
-        .communityThemesHint: ("ดัดแปลงจากชุดสีโอเพนซอร์ส Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine และ One Dark", "Adapted from the open-source palettes Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and One Dark."),
+        .layoutRing: ("วงแหวน", "Ring"),
         .myThemes: ("ธีมของฉัน", "My themes"),
         .myThemesHint: ("ปรับสีด้านล่างให้ถูกใจแล้วกดบันทึก กดค้างที่ธีมเพื่อลบ", "Tune the colours below, then save. Long-press a theme to delete it."),
         .saveTheme: ("บันทึกสีตอนนี้เป็นธีมของฉัน", "Save current colours as my theme"),
@@ -239,8 +238,8 @@ enum L: String {
         .passwordCopied: ("คัดลอกรหัสแล้ว", "Password copied"),
         .qrSavedCopied: ("บันทึกแล้ว · คัดลอกรหัส Wi-Fi ให้แล้ว ไปต่อ Wi-Fi รถได้เลย", "Saved · Wi-Fi password copied, now join the bike Wi-Fi"),
         .scanTitle: ("สแกน QR บนจอรถ", "Scan the bike's QR"),
-        .scanHint: ("เล็ง QR ให้อยู่ในกรอบ ถ้าภาพขาวจ้าหรือแสงสะท้อน เลื่อนแสงลง หรือถอยออกแล้วซูมเข้า แตะที่ภาพเพื่อโฟกัส",
-                    "Keep the QR inside the frame. If it looks washed out or glares, lower the brightness, or step back and zoom in. Tap to focus."),
+        .scanHint: ("เล็ง QR บนจอรถให้อยู่ในกรอบ แอปปรับแสงและซูมให้เอง ถ้ายังไม่ติด ใช้ จากรูป หรือ วางลิงก์",
+                    "Point at the QR on the bike screen. Light and zoom adjust on their own. Still nothing? Use Photo or Paste link."),
         .scanBrightness: ("แสงกล้อง", "Camera brightness"),
         .scanZoom: ("ซูม", "Zoom"),
         .scanFromPhoto: ("จากรูป", "From photo"),
@@ -262,11 +261,15 @@ enum L: String {
         .hintWaitingLong: ("จอรถตอบแล้วแต่ไม่เชื่อมกลับ ลองออกแล้วเข้าเมนูฉายจอบนรถใหม่ หรือเช็กสิทธิ์เครือข่ายเฉพาะที่",
                            "The bike answered but didn't connect back. Leave and reopen projection on the bike, or check Local Network access."),
         .hintStreaming: ("ล็อกจอ iPhone ได้เลย หน้าปัดจะส่งต่อเอง", "You can lock the iPhone now. The dashboard keeps going."),
-        .mirrorStep1: ("กดเชื่อมต่อจอรถในหน้าหลักก่อน รอให้ขึ้น LIVE", "Connect to the bike on the Home tab first and wait for LIVE."),
+        .mirrorStep1: ("เชื่อมต่อจอรถในหน้าหลักให้ขึ้น LIVE", "Connect on the Home tab until it shows LIVE"),
+        .mirrorStart: ("เริ่มแชร์จอ", "Start sharing"),
+        .mirrorStopShare: ("หยุดแชร์จอ", "Stop sharing"),
+        .bikeSection: ("จอรถ", "Bike screen"),
+        .appSection: ("แอป", "App"),
         .mirrorConnectFirst: ("ยังไม่ได้เชื่อมต่อจอรถ เชื่อมต่อในหน้าหลักก่อนจะลื่นและไม่ค้าง", "Not connected yet. Connect on the Home tab first for a smooth, freeze-free switch."),
         .mirrorOnLink: ("Mirror กำลังส่งผ่านการเชื่อมต่อเดิม", "Mirror is running over the open bike link"),
-        .mirrorStep2: ("แตะปุ่มวงกลมด้านล่าง เลือก ZScreen แล้วกด Start Broadcast", "Tap the round button below, pick ZScreen, then Start Broadcast."),
-        .mirrorStep3: ("เปิด Google Maps หรือ Waze แล้วหมุน iPhone เป็นแนวนอน", "Open Google Maps or Waze and turn the iPhone sideways."),
+        .mirrorStep2: ("กด เริ่มแชร์จอ แล้วกด Start Broadcast", "Tap Start sharing, then Start Broadcast"),
+        .mirrorStep3: ("เปิดแอปไหนก็ได้ ภาพจะขึ้นจอรถทันที หมุนเป็นแนวนอนจะเต็มจอ", "Open any app and it shows on the bike. Turn the phone sideways to fill the screen."),
         .helpTitle: ("คู่มือและแก้ปัญหา", "Guide & troubleshooting"),
         .helpLink: ("ติดปัญหา? ดูวิธีแก้", "Stuck? See the fixes"),
         .helpSubtitle: ("ปัญหาที่เจอบ่อยและวิธีแก้แบบสั้นๆ", "Common problems and quick fixes"),

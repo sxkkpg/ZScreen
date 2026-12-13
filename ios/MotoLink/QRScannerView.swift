@@ -10,10 +10,6 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
     @Published private(set) var status: Status = .starting
     @Published private(set) var torchOn = false
     @Published private(set) var hasTorch = false
-    @Published private(set) var exposureRange: ClosedRange<Float> = -2...2
-    @Published var exposure: Float = -1 { didSet { applyExposure() } }
-    @Published private(set) var zoomRange: ClosedRange<CGFloat> = 1...4
-    @Published var zoom: CGFloat = 1 { didSet { applyZoom() } }
 
     let session = AVCaptureSession()
     var onCode: ((String) -> Void)?
@@ -21,6 +17,11 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
     private let queue = DispatchQueue(label: "motolink.scanner")
     private var device: AVCaptureDevice?
     private var delivered = false
+    private var sweep: DispatchSourceTimer?
+    private var sweepStep = 0
+    private static let sweepPlan: [(bias: Float, zoom: CGFloat)] = [
+        (-1, 1), (-2, 1), (-3, 1), (-1.5, 1.6), (-2.5, 1.6), (0, 1), (-0.5, 1.6),
+    ]
 
     private(set) var baseZoom: CGFloat = 1
 
@@ -39,6 +40,8 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
 
     func stop() {
         queue.async {
+            self.sweep?.cancel()
+            self.sweep = nil
             if self.session.isRunning { self.session.stopRunning() }
             self.setTorch(false)
         }
@@ -75,9 +78,6 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
         device = cam
         let switchOver = cam.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
         baseZoom = cam.isVirtualDevice ? switchOver : 1
-        let maxZoom = min(cam.maxAvailableVideoZoomFactor, baseZoom * 5)
-        let expRange = cam.minExposureTargetBias...cam.maxExposureTargetBias
-        let safeRange = max(expRange.lowerBound, -3)...min(expRange.upperBound, 2)
 
         do {
             try cam.lockForConfiguration()
@@ -86,38 +86,38 @@ final class ScannerCamera: NSObject, ObservableObject, AVCaptureMetadataOutputOb
             if cam.isExposureModeSupported(.continuousAutoExposure) { cam.exposureMode = .continuousAutoExposure }
             if cam.isLowLightBoostSupported { cam.automaticallyEnablesLowLightBoostWhenAvailable = true }
             cam.videoZoomFactor = baseZoom
-            cam.setExposureTargetBias(max(safeRange.lowerBound, min(-1, safeRange.upperBound)), completionHandler: nil)
             cam.unlockForConfiguration()
         } catch {}
 
-        DispatchQueue.main.async {
-            self.hasTorch = cam.hasTorch
-            self.exposureRange = safeRange
-            self.zoomRange = self.baseZoom...max(self.baseZoom + 0.01, maxZoom)
-            self.zoom = self.baseZoom
-            self.exposure = max(safeRange.lowerBound, min(-1, safeRange.upperBound))
-        }
+        DispatchQueue.main.async { self.hasTorch = cam.hasTorch }
         session.startRunning()
         publish(.running)
+        startSweep()
     }
 
-    private func applyExposure() {
-        let value = exposure
-        queue.async {
-            guard let cam = self.device, (try? cam.lockForConfiguration()) != nil else { return }
-            let v = max(cam.minExposureTargetBias, min(value, cam.maxExposureTargetBias))
-            cam.setExposureTargetBias(v, completionHandler: nil)
-            cam.unlockForConfiguration()
+    private func startSweep() {
+        sweep?.cancel()
+        sweepStep = 0
+        applySweepStep()
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 1.0, repeating: 1.0)
+        t.setEventHandler { [weak self] in
+            guard let self, !self.delivered else { return }
+            self.sweepStep = (self.sweepStep + 1) % Self.sweepPlan.count
+            self.applySweepStep()
         }
+        t.resume()
+        sweep = t
     }
 
-    private func applyZoom() {
-        let value = zoom
-        queue.async {
-            guard let cam = self.device, (try? cam.lockForConfiguration()) != nil else { return }
-            cam.videoZoomFactor = max(cam.minAvailableVideoZoomFactor, min(value, cam.maxAvailableVideoZoomFactor))
-            cam.unlockForConfiguration()
-        }
+    private func applySweepStep() {
+        guard let cam = device, (try? cam.lockForConfiguration()) != nil else { return }
+        let step = Self.sweepPlan[sweepStep]
+        let bias = max(cam.minExposureTargetBias, min(step.bias, cam.maxExposureTargetBias))
+        cam.setExposureTargetBias(bias, completionHandler: nil)
+        let z = baseZoom * step.zoom
+        cam.videoZoomFactor = max(cam.minAvailableVideoZoomFactor, min(z, cam.maxAvailableVideoZoomFactor))
+        cam.unlockForConfiguration()
     }
 
     func toggleTorch() {
@@ -225,12 +225,12 @@ struct QRScannerView: View {
 
     init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
 
-    private var accent: Color { Color(hex: model.settings.appAccentHex) }
+    private var accent: Color { .white }
 
     var body: some View {
         GeometryReader { geo in
             let topSpace: CGFloat = 64
-            let bottomSpace: CGFloat = geo.size.height < 620 ? 250 : 290
+            let bottomSpace: CGFloat = 190
             let avail = max(geo.size.height - topSpace - bottomSpace, 150)
             let box = max(150, min(geo.size.width * 0.70, avail * 0.9, 300))
             let center = CGPoint(x: geo.size.width / 2, y: topSpace + avail / 2)
@@ -309,8 +309,7 @@ struct QRScannerView: View {
     private var topBar: some View {
         HStack {
             Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.headline)
+                Icon("i-close", size: 18)
                     .frame(width: 40, height: 40)
                     .background(.ultraThinMaterial, in: Circle())
             }
@@ -319,8 +318,8 @@ struct QRScannerView: View {
                 .font(.headline)
             Spacer()
             Button { camera.toggleTorch() } label: {
-                Image(systemName: camera.torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                    .font(.headline)
+                Icon("i-torch", size: 20)
+                    .opacity(camera.torchOn ? 1 : 0.6)
                     .frame(width: 40, height: 40)
                     .background(.ultraThinMaterial, in: Circle())
             }
@@ -341,26 +340,14 @@ struct QRScannerView: View {
                 .padding(.horizontal, 8)
                 .animation(.easeInOut, value: message)
 
-            sliderRow(icon: "sun.min", trailingIcon: "sun.max",
-                      title: model.t(.scanBrightness),
-                      value: Binding(get: { Double(camera.exposure) }, set: { camera.exposure = Float($0) }),
-                      range: Double(camera.exposureRange.lowerBound)...Double(camera.exposureRange.upperBound),
-                      label: String(format: "%+.1f", camera.exposure))
-
-            sliderRow(icon: "minus.magnifyingglass", trailingIcon: "plus.magnifyingglass",
-                      title: model.t(.scanZoom),
-                      value: Binding(get: { Double(camera.zoom) }, set: { camera.zoom = CGFloat($0) }),
-                      range: Double(camera.zoomRange.lowerBound)...Double(camera.zoomRange.upperBound),
-                      label: String(format: "%.1fx", camera.zoom / max(camera.baseZoom, 0.01)))
-
             HStack(spacing: 10) {
                 PhotosPicker(selection: $photo, matching: .images) {
-                    Label(model.t(.scanFromPhoto), systemImage: "photo.on.rectangle")
+                    Label(model.t(.scanFromPhoto), image: "i-picture")
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 Button { pasting = true } label: {
-                    Label(model.t(.scanPaste), systemImage: "link")
+                    Label(model.t(.scanPaste), image: "i-link")
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -374,28 +361,9 @@ struct QRScannerView: View {
         .padding(.bottom, 12)
     }
 
-    private func sliderRow(icon: String, trailingIcon: String, title: String, value: Binding<Double>,
-                           range: ClosedRange<Double>, label: String) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(title).font(.caption.weight(.semibold))
-                Spacer()
-                Text(label).font(.caption.monospacedDigit())
-            }
-            .foregroundStyle(.white.opacity(0.85))
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                Slider(value: value, in: range)
-                    .tint(accent)
-                Image(systemName: trailingIcon)
-            }
-            .foregroundStyle(.white.opacity(0.8))
-        }
-    }
-
     private var noCamera: some View {
         VStack(spacing: 12) {
-            Image(systemName: "camera.fill").font(.largeTitle)
+            Icon("i-camera", size: 44)
             Text(model.t(.scanNoCamera)).multilineTextAlignment(.center)
             if camera.status == .denied {
                 Button(model.t(.openAppSettings)) {

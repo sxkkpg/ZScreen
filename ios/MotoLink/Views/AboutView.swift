@@ -20,7 +20,7 @@ struct AboutView: View {
             }
             Section {
                 Link(destination: AppInfo.repository) {
-                    IconLabel(title: model.t(.sourceCode), icon: "chevron.left.forwardslash.chevron.right", color: .black)
+                    IconLabel(title: model.t(.sourceCode), icon: "i-code", color: .black)
                 }
             }
             Section(model.t(.credits)) {
@@ -67,7 +67,7 @@ struct LogView: View {
                 .frame(width: 170)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: text) { Icon("i-share") }
             }
         }
     }

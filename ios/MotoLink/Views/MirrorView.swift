@@ -3,10 +3,18 @@ import ReplayKit
 import EasyConnKit
 
 struct BroadcastPicker: UIViewRepresentable {
-    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
-        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 80, height: 80))
-        v.showsMicrophoneButton = false
+    let trigger: Int
 
+    final class Coordinator {
+        var last: Int
+        init(last: Int) { self.last = last }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(last: trigger) }
+
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        v.showsMicrophoneButton = false
         if let url = Bundle.main.builtInPlugInsURL?.appendingPathComponent("MotoLinkBroadcast.appex"),
            let id = Bundle(url: url)?.bundleIdentifier {
             v.preferredExtension = id
@@ -14,15 +22,20 @@ struct BroadcastPicker: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ v: RPSystemBroadcastPickerView, context: Context) {}
+    func updateUIView(_ v: RPSystemBroadcastPickerView, context: Context) {
+        guard context.coordinator.last != trigger else { return }
+        context.coordinator.last = trigger
+        for case let button as UIButton in v.subviews {
+            button.sendActions(for: .allTouchEvents)
+        }
+    }
 }
 
 struct MirrorView: View {
     @EnvironmentObject var model: AppModel
+    @State private var trigger = 0
 
-    private var accent: Color { Color(hex: model.settings.appAccentHex) }
-
-    private var mirrorStatus: String {
+    private var status: String {
         if model.mirrorOnBikeLink { return model.t(.mirrorOnLink) }
         return model.screenCaptured ? model.t(.mirrorActive) : model.t(.mirrorInactive)
     }
@@ -31,52 +44,81 @@ struct MirrorView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Panel {
-                        Text(model.t(.mirrorTitle)).font(.headline)
-                        StepLine(number: 1, text: model.t(.mirrorStep1), accent: accent)
-                        StepLine(number: 2, text: model.t(.mirrorStep2), accent: accent)
-                        StepLine(number: 3, text: model.t(.mirrorStep3), accent: accent)
-                        HStack {
-                            Spacer()
-                            BroadcastPicker()
-                                .frame(width: 80, height: 80)
-                                .background(Color(.tertiarySystemGroupedBackground), in: Circle())
-                            Spacer()
-                        }
-                        .padding(.vertical, 6)
-                        Label(mirrorStatus, systemImage: model.screenCaptured ? "dot.radiowaves.left.and.right" : "pause.circle")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(model.screenCaptured ? Color.green : Color.secondary)
-                            .animation(.easeInOut(duration: 0.2), value: mirrorStatus)
-                        if model.state != .streaming && !model.screenCaptured {
-                            Label(model.t(.mirrorConnectFirst), systemImage: "exclamationmark.triangle.fill")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
-                        }
+                    hero
+                    Button {
+                        trigger += 1
+                    } label: {
+                        Label(model.screenCaptured ? model.t(.mirrorStopShare) : model.t(.mirrorStart),
+                              image: model.screenCaptured ? "i-stop" : "i-play")
                     }
-                    Panel {
-                        Text(model.t(.mirrorPicture)).font(.headline)
-                        Picker("", selection: $model.fit) {
-                            Text(model.t(.fitFit)).tag(PixelScaler.Fit.fit.rawValue)
-                            Text(model.t(.fitFill)).tag(PixelScaler.Fit.fill.rawValue)
-                        }
-                        .pickerStyle(.segmented)
-                        Toggle(model.t(.flipRotation), isOn: $model.flipRotation)
-                        Text(model.t(.mirrorRotateHint)).font(.footnote).foregroundStyle(.secondary)
+                    .buttonStyle(FilledButtonStyle(color: model.screenCaptured ? .red : .primary,
+                                                   text: model.screenCaptured ? .white : Color(.systemBackground)))
+                    .animation(.easeInOut(duration: 0.2), value: model.screenCaptured)
+
+                    if model.state != .streaming && !model.screenCaptured {
+                        Label(model.t(.mirrorConnectFirst), image: "i-warning")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .transition(.opacity)
                     }
+
                     Panel {
-                        Label(model.t(.mirrorLimitTitle), systemImage: "lock.iphone").font(.headline)
-                        Text(model.t(.mirrorLimitBody)).font(.footnote).foregroundStyle(.secondary)
-                        Toggle(model.t(.mirrorFallback), isOn: $model.settings.dashWhenMirrorStops)
-                        if !model.locationOK {
-                            Text(model.t(.mirrorFallbackHint)).font(.footnote).foregroundStyle(.orange)
-                        }
+                        StepLine(number: 1, text: model.t(.mirrorStep1), accent: .primary)
+                        StepLine(number: 2, text: model.t(.mirrorStep2), accent: .primary)
+                        StepLine(number: 3, text: model.t(.mirrorStep3), accent: .primary)
                     }
                 }
                 .padding(16)
+                .animation(.easeInOut(duration: 0.25), value: model.state == .streaming)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle(model.t(.tabMirror))
+            .background(BroadcastPicker(trigger: trigger).frame(width: 1, height: 1).opacity(0.01))
         }
+    }
+
+    private var hero: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(Color(.tertiarySystemFill))
+                    .frame(width: 92, height: 92)
+                if model.screenCaptured {
+                    Circle()
+                        .stroke(Color.primary.opacity(0.25), lineWidth: 2)
+                        .frame(width: 92, height: 92)
+                        .modifier(Pulse())
+                }
+                Icon(model.screenCaptured ? "i-broadcast" : "i-mirror", size: 40)
+                    .foregroundStyle(.primary)
+            }
+            Text(model.t(.mirrorTitle))
+                .font(.title3.weight(.bold))
+                .multilineTextAlignment(.center)
+            HStack(spacing: 6) {
+                StatusDot(color: model.screenCaptured ? .green : .secondary, active: model.screenCaptured)
+                Text(status)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+            }
+            .animation(.easeInOut(duration: 0.2), value: status)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 22)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+private struct Pulse: ViewModifier {
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? 1.35 : 1)
+            .opacity(on ? 0 : 1)
+            .animation(.easeOut(duration: 1.4).repeatForever(autoreverses: false), value: on)
+            .onAppear { on = true }
     }
 }
