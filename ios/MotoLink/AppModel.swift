@@ -56,6 +56,7 @@ final class AppModel: ObservableObject {
 
     let preview = DashPreviewRenderer()
     private var session: EasyConnSession?
+    private let weather = WeatherProvider()
     private var relay: MirrorRelayServer?
     @Published private(set) var mirrorOnBikeLink = false
     private let dashboard: DashboardSource
@@ -109,12 +110,12 @@ final class AppModel: ObservableObject {
         }
 
         location.onUpdate = { [weak self] snap in
+            Task { @MainActor in self?.applySnapshot(snap) }
+        }
+        weather.onChange = { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.dashboard.update(snap)
-                guard !self.inBackground else { return }
-                self.snapshot = snap
-                if self.state != .streaming && Date().timeIntervalSince(self.lastPreviewAt) > 1 { self.schedulePreview() }
+                self.applySnapshot(self.location.snapshot)
             }
         }
         location.onAuthorization = { [weak self] ok in Task { @MainActor in self?.locationOK = ok } }
@@ -177,18 +178,67 @@ final class AppModel: ObservableObject {
         s.tripKm = 23.4
         s.maxKmh = 112
         s.battery = max(s.battery, 76)
+        s.rideSeconds = max(s.rideSeconds, 1_560)
+        if s.temperature == nil { s.temperature = 31 }
+        if s.altitude == nil { s.altitude = 142 }
         return s
     }
 
     var previewIsSample: Bool { !snapshot.hasFix }
 
-    func introFrame(_ progress: Double) -> UIImage {
-        DashboardSource.introImage(style: DashStyle(settings: settings, image: backgroundImage),
-                                   snap: Self.previewSnapshot(snapshot), progress: progress)
+    private func applySnapshot(_ raw: DashSnapshot) {
+        var snap = raw
+        if settings.showTemp {
+            weather.refreshIfNeeded(near: location.coordinate)
+            if let r = weather.reading {
+                snap.temperature = r.temperature
+                snap.weather = WeatherProvider.label(r.code, settings.language)
+            }
+        }
+        dashboard.update(snap)
+        guard !inBackground else { return }
+        snapshot = snap
+        if state != .streaming && Date().timeIntervalSince(lastPreviewAt) > 1 { schedulePreview() }
     }
 
+    private var previewClip: WelcomeClip?
+    @Published private(set) var hasWelcomeClip = WelcomeClip.exists
+
+    private var clipURL: URL? { settings.welcomeClip && WelcomeClip.exists ? WelcomeClip.url : nil }
+
+    func startIntroPreview() -> TimeInterval {
+        previewClip = clipURL.flatMap { WelcomeClip(url: $0) }
+        return previewClip?.duration ?? DashboardSource.introLength
+    }
+
+    func introFrame(elapsed: TimeInterval) -> UIImage {
+        let style = DashStyle(settings: settings, image: backgroundImage)
+        let snap = Self.previewSnapshot(snapshot)
+        if let clip = previewClip {
+            return DashboardSource.clipImage(clip, elapsed: elapsed, style: style, snap: snap, size: CGSize(width: 400, height: 208))
+        }
+        let p = min(elapsed / DashboardSource.introLength, 0.999)
+        return DashboardSource.introImage(style: style, snap: snap, progress: p, size: CGSize(width: 400, height: 208))
+    }
+
+    func endIntroPreview() { previewClip = nil }
+
     func replayIntro() {
-        if state == .streaming { dashboard.playIntro() }
+        if state == .streaming { dashboard.playIntro(clip: clipURL) }
+    }
+
+    func setWelcomeClip(from url: URL?) async -> Bool {
+        if let url {
+            let ok = await Task.detached { (try? WelcomeClip.store(from: url)) != nil }.value
+            try? FileManager.default.removeItem(at: url)
+            guard ok else { return false }
+            settings.welcomeClip = true
+        } else {
+            WelcomeClip.remove()
+            settings.welcomeClip = false
+        }
+        hasWelcomeClip = WelcomeClip.exists
+        return true
     }
 
     private var stateSince = Date()
@@ -220,7 +270,7 @@ final class AppModel: ObservableObject {
         switch state {
         case .streaming:
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            if settings.showIntro { dashboard.playIntro() }
+            if settings.showIntro { dashboard.playIntro(clip: clipURL) }
             connectedAt = Date()
         case .failed: UINotificationFeedbackGenerator().notificationOccurred(.error)
         default: break
@@ -455,6 +505,7 @@ final class AppModel: ObservableObject {
             Task { @MainActor in self?.mirrorOnBikeLink = on }
         }
         s.onRelayKeyFrameNeeded = { [weak server] in server?.requestKeyFrame() }
+        s.onRelayFrameWanted = { [weak server] in server?.requestFrame() }
         do {
             try server.start()
             relay = server

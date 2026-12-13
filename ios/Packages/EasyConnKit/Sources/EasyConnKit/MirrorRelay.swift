@@ -35,7 +35,7 @@ public struct RelayConfig: Equatable {
 }
 
 enum RelayKind: UInt8 {
-    case config = 1, keyRequest = 2, keyFrame = 3, frame = 4
+    case config = 1, keyRequest = 2, keyFrame = 3, frame = 4, pull = 5
 }
 
 enum RelayWire {
@@ -99,6 +99,7 @@ public final class MirrorRelayServer {
     private var listener: NWListener?
     private var client: NWConnection?
     private var attached = false
+    private var pullSentAt: Date?
     private var parser = RelayParser()
 
     public init(port: UInt16 = MirrorRelayServer.defaultPort, config: @escaping () -> RelayConfig?) {
@@ -121,6 +122,15 @@ public final class MirrorRelayServer {
             listener?.cancel()
             listener = nil
             drop(notify: true)
+        }
+    }
+
+    public func requestFrame() {
+        q.async {
+            guard self.attached, let c = self.client else { return }
+            if let sent = self.pullSentAt, Date().timeIntervalSince(sent) < 0.5 { return }
+            self.pullSentAt = Date()
+            c.send(content: RelayWire.pack(.pull), completion: .contentProcessed { _ in })
         }
     }
 
@@ -158,6 +168,7 @@ public final class MirrorRelayServer {
             c.send(content: RelayWire.pack(.config, cfg.encoded), completion: .contentProcessed { _ in })
             onLog?("[RELAY] mirror attached \(cfg.width)x\(cfg.height)@\(cfg.fps)")
             onClientChange?(true)
+            pullSentAt = nil
         } else if tries < 60 {
             q.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.offerConfig(to: c, tries: tries + 1) }
         } else {
@@ -171,6 +182,7 @@ public final class MirrorRelayServer {
             if let data {
                 for (kind, payload) in self.parser.feed(data) {
                     guard self.attached else { continue }
+                    if kind == .keyFrame || kind == .frame { self.pullSentAt = nil }
                     switch kind {
                     case .keyFrame: self.onAccessUnit?(payload, true)
                     case .frame: self.onAccessUnit?(payload, false)
@@ -210,6 +222,7 @@ public final class MirrorRelayServer {
 
 public final class MirrorRelayClient {
     public var onKeyFrameRequest: (() -> Void)?
+    public var onFrameRequest: (() -> Void)?
     public var onClosed: (() -> Void)?
 
     private let q = DispatchQueue(label: "zscreen.relay.client")
@@ -294,6 +307,8 @@ public final class MirrorRelayClient {
                             }
                         case .keyRequest:
                             self.onKeyFrameRequest?()
+                        case .pull:
+                            self.onFrameRequest?()
                         default:
                             break
                         }

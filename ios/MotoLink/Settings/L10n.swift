@@ -33,7 +33,9 @@ enum L: String {
 
     case obTagline, obF1, obF2, obF3, obF4, obStart, obPermTitle, obPermBody, obNetDetail, obLocDetail, obCamDetail, obAllowAll, obDone
 
-    case dashWaitGPS, dashTrip, dashMax, dashBattery
+    case dashWaitGPS, dashTrip, dashMax, dashBattery, dashRideTime, dashAltitude
+    case fieldTemp, fieldRideTime, fieldAltitude, gaugeSection, gaugeHint, gaugeMax, warnFrom, redFrom, blinkNearMax, colorWarn
+    case welcomeSection, clipChoose, clipReplace, clipUse, clipRemove, clipHint, clipFailed
 
     case qrInvalid, qrSaved, qrSavedCopied, passwordCopied, wifiDirectWarn
 
@@ -238,6 +240,25 @@ enum L: String {
         .dashTrip: ("ทริป", "TRIP"),
         .dashMax: ("สูงสุด", "MAX"),
         .dashBattery: ("แบต", "BAT"),
+        .dashRideTime: ("เวลาขี่", "RIDE"),
+        .dashAltitude: ("สูง", "ALT"),
+        .fieldTemp: ("อุณหภูมิและสภาพอากาศ", "Temperature and weather"),
+        .fieldRideTime: ("เวลาขี่", "Ride time"),
+        .fieldAltitude: ("ความสูงจากระดับน้ำทะเล", "Altitude"),
+        .gaugeSection: ("ขีดวัดและโซนสี", "Gauge and colour zones"),
+        .gaugeHint: ("ตั้งความเร็วสูงสุดให้ตรงกับรถ แล้วเลือกว่าจะให้ขีดเปลี่ยนเป็นสีเหลืองและสีแดงที่ความเร็วเท่าไหร่ พอเข้าโซนแดง ขอบจอจะกะพริบเตือน", "Set the top of the scale to match your bike, then where the bar turns yellow and red. In the red zone the screen edge flashes."),
+        .gaugeMax: ("ความเร็วสูงสุดของขีด", "Scale top"),
+        .warnFrom: ("เริ่มสีเหลือง", "Yellow from"),
+        .redFrom: ("เริ่มสีแดง", "Red from"),
+        .blinkNearMax: ("กะพริบขอบจอเมื่อเข้าโซนแดง", "Flash the edge in the red zone"),
+        .colorWarn: ("สีโซนเหลือง", "Yellow zone colour"),
+        .welcomeSection: ("ตอนเชื่อมต่อ", "On connect"),
+        .clipChoose: ("เลือกคลิปต้อนรับของตัวเอง", "Choose your own welcome clip"),
+        .clipReplace: ("เปลี่ยนคลิปต้อนรับ", "Replace welcome clip"),
+        .clipUse: ("ใช้คลิปแทนแอนิเมชัน", "Use the clip instead of the sweep"),
+        .clipRemove: ("ลบคลิป", "Remove clip"),
+        .clipHint: ("คลิปจากคลังรูป เล่นได้ยาวสุด 8 วินาที ภาพจะขยายเต็มจอรถแล้วค่อยๆ เปลี่ยนเป็นหน้าปัด ไม่มีเสียง", "A clip from Photos, up to 8 seconds. It fills the bike screen, then fades into the dashboard. No sound."),
+        .clipFailed: ("เปิดคลิปนี้ไม่ได้ ลองคลิปอื่นที่สั้นกว่าและเป็นไฟล์ MOV หรือ MP4", "Couldn't open that clip. Try a shorter MOV or MP4."),
 
         .qrInvalid: ("QR นี้ไม่ใช่ QR ของจอรถ", "This is not a bike pairing QR"),
         .qrSaved: ("บันทึก Wi-Fi รถแล้ว", "Bike Wi-Fi saved"),

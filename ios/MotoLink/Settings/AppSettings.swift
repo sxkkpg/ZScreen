@@ -26,6 +26,14 @@ struct AppSettings: Codable, Equatable {
     var showMax = true
     var showBattery = true
     var speedAlert = 0
+    var gaugeMax = 130
+    var warnFrom = 100
+    var redFrom = 115
+    var blinkNearMax = true
+    var showTemp = true
+    var showRideTime = true
+    var showAltitude = false
+    var welcomeClip = false
     var showSpeedBar = true
     var showIntro = true
     var backgroundOpacity = 0.35
@@ -57,6 +65,14 @@ struct AppSettings: Codable, Equatable {
         showMax = (try? c.decode(Bool.self, forKey: .showMax)) ?? d.showMax
         showBattery = (try? c.decode(Bool.self, forKey: .showBattery)) ?? d.showBattery
         speedAlert = (try? c.decode(Int.self, forKey: .speedAlert)) ?? d.speedAlert
+        gaugeMax = (try? c.decode(Int.self, forKey: .gaugeMax)) ?? d.gaugeMax
+        warnFrom = (try? c.decode(Int.self, forKey: .warnFrom)) ?? d.warnFrom
+        redFrom = (try? c.decode(Int.self, forKey: .redFrom)) ?? d.redFrom
+        blinkNearMax = (try? c.decode(Bool.self, forKey: .blinkNearMax)) ?? d.blinkNearMax
+        showTemp = (try? c.decode(Bool.self, forKey: .showTemp)) ?? d.showTemp
+        showRideTime = (try? c.decode(Bool.self, forKey: .showRideTime)) ?? d.showRideTime
+        showAltitude = (try? c.decode(Bool.self, forKey: .showAltitude)) ?? d.showAltitude
+        welcomeClip = (try? c.decode(Bool.self, forKey: .welcomeClip)) ?? d.welcomeClip
         showSpeedBar = (try? c.decode(Bool.self, forKey: .showSpeedBar)) ?? d.showSpeedBar
         showIntro = (try? c.decode(Bool.self, forKey: .showIntro)) ?? d.showIntro
         backgroundOpacity = (try? c.decode(Double.self, forKey: .backgroundOpacity)) ?? d.backgroundOpacity
@@ -94,6 +110,9 @@ struct DashTheme: Codable, Equatable, Identifiable {
     var accent: String
     var alert: String
     var name: String?
+    var warn: String?
+
+    static let defaultWarn = "#FFC400"
 
     var title: String { name ?? id.capitalized }
 

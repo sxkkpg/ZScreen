@@ -5,6 +5,10 @@ struct DashDesignView: View {
     @EnvironmentObject var model: AppModel
     @State private var photo: PhotosPickerItem?
     @State private var introStart: Date?
+    @State private var introDuration: TimeInterval = DashboardSource.introLength
+    @State private var movie: PhotosPickerItem?
+    @State private var clipBusy = false
+    @State private var clipFailed = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -105,8 +109,9 @@ struct DashDesignView: View {
                 Toggle(model.t(.fieldMax), isOn: $model.settings.showMax)
                 Toggle(model.t(.fieldBattery), isOn: $model.settings.showBattery)
                 Toggle(model.t(.fieldSpeedBar), isOn: $model.settings.showSpeedBar)
-                Toggle(model.t(.welcomeAnim), isOn: $model.settings.showIntro)
-                Stepper(alertLabel, value: $model.settings.speedAlert, in: 0...250, step: 10)
+                Toggle(model.t(.fieldTemp), isOn: $model.settings.showTemp)
+                Toggle(model.t(.fieldRideTime), isOn: $model.settings.showRideTime)
+                Toggle(model.t(.fieldAltitude), isOn: $model.settings.showAltitude)
             }
 
             Section {
@@ -125,12 +130,36 @@ struct DashDesignView: View {
             }
 
             Section {
-                VStack(alignment: .leading) {
-                    Text("\(model.t(.safeArea)): \(Int(model.settings.safeBottom * 100))%")
-                    Slider(value: $model.settings.safeBottom, in: 0...0.3, step: 0.01)
-                }
+                Stepper("\(model.t(.gaugeMax)): \(speedLabel(model.settings.gaugeMax))", value: $model.settings.gaugeMax, in: 60...250, step: 5)
+                Stepper("\(model.t(.warnFrom)): \(speedLabel(model.settings.warnFrom))", value: $model.settings.warnFrom, in: 20...max(20, model.settings.redFrom), step: 5)
+                Stepper("\(model.t(.redFrom)): \(speedLabel(model.settings.redFrom))", value: $model.settings.redFrom, in: min(model.settings.warnFrom, model.settings.gaugeMax)...max(model.settings.warnFrom, model.settings.gaugeMax), step: 5)
+                Toggle(model.t(.blinkNearMax), isOn: $model.settings.blinkNearMax)
+                ColorPicker(model.t(.colorWarn), selection: hexBinding(warnBinding), supportsOpacity: false)
+            } header: {
+                Text(model.t(.gaugeSection))
             } footer: {
-                Text(model.t(.safeAreaHint))
+                Text(model.t(.gaugeHint))
+            }
+
+            Section {
+                Toggle(model.t(.welcomeAnim), isOn: $model.settings.showIntro)
+                if model.settings.showIntro {
+                    PhotosPicker(selection: $movie, matching: .videos) {
+                        Label(model.hasWelcomeClip ? model.t(.clipReplace) : model.t(.clipChoose), image: "i-play")
+                    }
+                    .disabled(clipBusy)
+                    if model.hasWelcomeClip {
+                        Toggle(model.t(.clipUse), isOn: $model.settings.welcomeClip)
+                        Button(model.t(.clipRemove), role: .destructive) {
+                            Task { _ = await model.setWelcomeClip(from: nil) }
+                        }
+                    }
+                    if clipBusy { ProgressView() }
+                }
+            } header: {
+                Text(model.t(.welcomeSection))
+            } footer: {
+                Text(clipFailed ? model.t(.clipFailed) : model.t(.clipHint))
             }
             }
         }
@@ -139,6 +168,25 @@ struct DashDesignView: View {
         .onDisappear { model.designerOpen = false }
         .navigationTitle(model.t(.dashSection))
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: movie) { item in
+            guard let item else { return }
+            clipBusy = true
+            clipFailed = false
+            Task {
+                let picked = try? await item.loadTransferable(type: PickedMovie.self)
+                let ok = await model.setWelcomeClip(from: picked?.url)
+                await MainActor.run {
+                    clipBusy = false
+                    clipFailed = picked == nil || !ok
+                    movie = nil
+                    if ok { playIntro() }
+                }
+            }
+        }
+        .onChange(of: model.settings.gaugeMax) { v in
+            if model.settings.redFrom > v { model.settings.redFrom = v }
+            if model.settings.warnFrom > model.settings.redFrom { model.settings.warnFrom = model.settings.redFrom }
+        }
         .onChange(of: photo) { item in
             guard let item else { return }
             Task {
@@ -154,9 +202,8 @@ struct DashDesignView: View {
         ZStack(alignment: .bottomTrailing) {
             Group {
                 if let start = introStart {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-                        let p = ctx.date.timeIntervalSince(start) / DashboardSource.introLength
-                        Image(uiImage: model.introFrame(min(p, 0.999))).resizable()
+                    TimelineView(.animation(minimumInterval: 1.0 / 24)) { ctx in
+                        Image(uiImage: model.introFrame(elapsed: min(ctx.date.timeIntervalSince(start), introDuration - 0.01))).resizable()
                     }
                 } else if let img = model.dashPreview {
                     Image(uiImage: img).resizable().transition(.opacity)
@@ -170,12 +217,7 @@ struct DashDesignView: View {
             .animation(.easeInOut(duration: 0.15), value: model.dashPreview)
 
             Button {
-                introStart = Date()
-                model.replayIntro()
-                Task {
-                    try? await Task.sleep(nanoseconds: UInt64(DashboardSource.introLength * 1_000_000_000))
-                    introStart = nil
-                }
+                playIntro()
             } label: {
                 Icon("i-play", size: 14)
                     .foregroundStyle(.white)
@@ -230,6 +272,17 @@ struct DashDesignView: View {
         }
     }
 
+    private func playIntro() {
+        introDuration = model.startIntroPreview()
+        introStart = Date()
+        model.replayIntro()
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(introDuration * 1_000_000_000))
+            introStart = nil
+            model.endIntroPreview()
+        }
+    }
+
     private func pick(_ theme: DashTheme) {
         withAnimation(.easeInOut(duration: 0.2)) { model.settings.theme = theme }
     }
@@ -242,10 +295,13 @@ struct DashDesignView: View {
         model.settings.theme = t
     }
 
-    private var alertLabel: String {
-        let unit = model.settings.unit == .kmh ? "km/h" : "mph"
-        let value = model.settings.speedAlert == 0 ? model.t(.speedAlertOff) : "\(model.settings.speedAlert) \(unit)"
-        return "\(model.t(.speedAlert)): \(value)"
+    private var warnBinding: Binding<String> {
+        Binding(get: { model.settings.theme.warn ?? DashTheme.defaultWarn },
+                set: { model.settings.theme.warn = $0 })
+    }
+
+    private func speedLabel(_ kmh: Int) -> String {
+        model.settings.unit == .kmh ? "\(kmh) km/h" : "\(Int((Double(kmh) * 0.621371).rounded())) mph"
     }
 
     private func swatch(_ t: DashTheme) -> some View {

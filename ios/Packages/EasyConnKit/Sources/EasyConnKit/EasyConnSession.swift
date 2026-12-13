@@ -90,6 +90,7 @@ public final class EasyConnSession {
     private let relayActive = AtomicCount()
     private var lastRelayKeyRequest = Date.distantPast
     public var onRelayKeyFrameNeeded: (() -> Void)?
+    public var onRelayFrameWanted: (() -> Void)?
     private var sentFrames = 0
     private var awaitingKey = false
     private var lastNetworkLine = ""
@@ -523,7 +524,11 @@ public final class EasyConnSession {
             send(ReqBase(cmdType: ReqCmd.dataStartReply).encoded(), to: peer)
         case ReqCmd.dataNext:
             if frames.isEmpty { peer.waitingForFrame = true } else { sendFrame(frames.removeFirst(), to: peer) }
-            encodeQ.async { self.tickLocked() }
+            if relayActive.value == 1 {
+                if frames.isEmpty { onRelayFrameWanted?() }
+            } else {
+                encodeQ.async { self.tickLocked() }
+            }
         case ReqCmd.touch:
             break
         default:
@@ -664,6 +669,7 @@ public final class EasyConnSession {
             self.frames.removeAll()
             self.awaitingKey = true
             self.log(on ? "mirror is using this bike link" : "mirror ended, back to the dashboard")
+            if on { self.onRelayFrameWanted?() }
             if !on {
                 self.encodeQ.async {
                     self.lastBuffer = nil

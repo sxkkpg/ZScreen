@@ -36,6 +36,7 @@ final class MirrorRelayTests: XCTestCase {
         let attached = expectation(description: "attached")
         let received = expectation(description: "frames")
         let keyAsked = expectation(description: "key request")
+        let pulled = expectation(description: "frame request")
         var frames = [(Data, Bool)]()
         let lock = NSLock()
         server.onClientChange = { on in if on { attached.fulfill() } }
@@ -48,6 +49,7 @@ final class MirrorRelayTests: XCTestCase {
 
         let client = MirrorRelayClient()
         client.onKeyFrameRequest = { keyAsked.fulfill() }
+        client.onFrameRequest = { pulled.fulfill() }
         let gotConfig = expectation(description: "config")
         client.connect(port: 10951) { c in
             XCTAssertEqual(c, cfg)
@@ -63,6 +65,8 @@ final class MirrorRelayTests: XCTestCase {
         lock.unlock()
         server.requestKeyFrame()
         wait(for: [keyAsked], timeout: 5)
+        server.requestFrame()
+        wait(for: [pulled], timeout: 5)
         client.close()
     }
 

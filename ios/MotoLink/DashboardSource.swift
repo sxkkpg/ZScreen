@@ -13,6 +13,10 @@ struct DashSnapshot: Equatable {
     var battery = -1
     var charging = false
     var maxKmh = 0
+    var altitude: Double?
+    var rideSeconds = 0
+    var temperature: Double?
+    var weather: String?
 }
 
 struct DashStyle {
@@ -21,13 +25,18 @@ struct DashStyle {
     var secondary: CGColor
     var accent: CGColor
     var alert: CGColor
+    var warn: CGColor
     var layout: AppSettings.DashLayout
     var backgroundStyle: AppSettings.BackgroundStyle
     var font: AppSettings.FontStyle
     var unit: AppSettings.SpeedUnit
     var clock24h: Bool
     var showClock, showHeading, showTrip, showMax, showBattery: Bool
-    var speedAlert: Int
+    var gaugeMaxKmh: Int
+    var warnFromKmh: Int
+    var redFromKmh: Int
+    var blink: Bool
+    var showTemp, showRideTime, showAltitude: Bool
     var showSpeedBar: Bool
     var showIntro: Bool
     var backgroundImage: CGImage?
@@ -35,12 +44,23 @@ struct DashStyle {
     var safeBottom: CGFloat
     var language: AppSettings.Language
 
+    var gaugeMaxDisplay: Int { unit == .kmh ? gaugeMaxKmh : Int((Double(gaugeMaxKmh) * 0.621371).rounded()) }
+    var warnFraction: Double { Double(warnFromKmh) / Double(gaugeMaxKmh) }
+    var redFraction: Double { Double(redFromKmh) / Double(gaugeMaxKmh) }
+
+    func zone(_ t: Double) -> CGColor {
+        if t >= redFraction - 0.0001 { return alert }
+        if t >= warnFraction - 0.0001 { return warn }
+        return accent
+    }
+
     init(settings s: AppSettings, image: CGImage?) {
         background = UIColor(hex: s.theme.background).cgColor
         text = UIColor(hex: s.theme.text).cgColor
         secondary = UIColor(hex: s.theme.secondary).cgColor
         accent = UIColor(hex: s.theme.accent).cgColor
         alert = UIColor(hex: s.theme.alert).cgColor
+        warn = UIColor(hex: s.theme.warn ?? DashTheme.defaultWarn).cgColor
         layout = s.layout
         backgroundStyle = s.backgroundStyle
         font = s.fontStyle
@@ -48,12 +68,16 @@ struct DashStyle {
         clock24h = s.clock24h
         showClock = s.showClock; showHeading = s.showHeading; showTrip = s.showTrip
         showMax = s.showMax; showBattery = s.showBattery
-        speedAlert = s.speedAlert
+        gaugeMaxKmh = max(s.gaugeMax, 40)
+        redFromKmh = min(max(s.redFrom, 10), gaugeMaxKmh)
+        warnFromKmh = min(max(s.warnFrom, 5), redFromKmh)
+        blink = s.blinkNearMax
+        showTemp = s.showTemp; showRideTime = s.showRideTime; showAltitude = s.showAltitude
         showSpeedBar = s.showSpeedBar
         showIntro = s.showIntro
         backgroundImage = s.hasBackgroundImage ? image : nil
         backgroundOpacity = CGFloat(s.backgroundOpacity)
-        safeBottom = CGFloat(min(max(s.safeBottom, 0), 0.4))
+        safeBottom = 0.10
         language = s.language
     }
 }
@@ -65,21 +89,34 @@ final class DashboardSource: FrameSource {
     private var styleVersion = 0
     private var lastKey = ""
     private var introStart: Date?
+    private var introDuration = DashboardSource.introLength
+    private var clip: WelcomeClip?
 
     static let introLength: TimeInterval = 2.6
+    static let clipFade: TimeInterval = 0.5
 
     init(style: DashStyle) { self.style = style }
 
-    func playIntro() {
-        lock.lock(); introStart = Date(); lock.unlock()
+    func playIntro(clip url: URL? = nil) {
+        let c = url.flatMap { WelcomeClip(url: $0) }
+        lock.lock()
+        clip = c
+        introDuration = c.map { $0.duration } ?? Self.introLength
+        introStart = Date()
+        lock.unlock()
     }
 
-    private func introProgress(at time: Date) -> Double? {
+    private func introState(at time: Date) -> (progress: Double, elapsed: TimeInterval, clip: WelcomeClip?, duration: TimeInterval)? {
         lock.lock(); defer { lock.unlock() }
         guard let start = introStart else { return nil }
-        let t = time.timeIntervalSince(start) / Self.introLength
-        if t >= 1 || t < 0 { introStart = nil; return nil }
-        return t
+        let elapsed = time.timeIntervalSince(start)
+        let t = elapsed / introDuration
+        if t >= 1 || t < 0 {
+            introStart = nil
+            clip = nil
+            return nil
+        }
+        return (t, elapsed, clip, introDuration)
     }
 
     func update(_ s: DashSnapshot) {
@@ -96,23 +133,57 @@ final class DashboardSource: FrameSource {
     }
 
     func needsRender(at time: Date) -> Bool {
-        if introProgress(at: time) != nil { return true }
+        if introState(at: time) != nil { return true }
         let (s, st, v) = current()
         return key(s, st, v, time) != lastKey
     }
 
     func render(into pb: CVPixelBuffer, at time: Date) {
         let (s, st, v) = current()
-        let intro = introProgress(at: time)
+        let intro = introState(at: time)
         lastKey = intro == nil ? key(s, st, v, time) : "intro"
         guard let (ctx, _) = makeBGRAContext(pb) else { return }
         defer { CVPixelBufferUnlockBaseAddress(pb, []) }
         let w = CGFloat(CVPixelBufferGetWidth(pb)), h = CGFloat(CVPixelBufferGetHeight(pb))
-        if let intro {
-            Self.drawIntro(ctx, width: w, height: h, progress: intro, snap: s, style: st, time: time)
+        if let intro, let clip = intro.clip {
+            let fade = max(0, (intro.elapsed - (intro.duration - Self.clipFade)) / Self.clipFade)
+            Self.drawClipFrame(ctx, width: w, height: h, image: clip.image(at: intro.elapsed), fade: fade, snap: s, style: st, time: time)
+        } else if let intro {
+            Self.drawIntro(ctx, width: w, height: h, progress: intro.progress, snap: s, style: st, time: time)
         } else {
             Self.draw(ctx, width: w, height: h, snap: s, style: st, time: time)
         }
+    }
+
+    static func clipImage(_ clip: WelcomeClip, elapsed: TimeInterval, style: DashStyle, snap: DashSnapshot,
+                          size: CGSize = CGSize(width: 800, height: 416)) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let fade = max(0, (elapsed - (clip.duration - clipFade)) / clipFade)
+        let frame = clip.image(at: elapsed)
+        return UIGraphicsImageRenderer(size: size, format: format).image { r in
+            let ctx = r.cgContext
+            ctx.translateBy(x: 0, y: size.height)
+            ctx.scaleBy(x: 1, y: -1)
+            drawClipFrame(ctx, width: size.width, height: size.height, image: frame, fade: fade, snap: snap, style: style, time: Date())
+        }
+    }
+
+    private static func drawClipFrame(_ ctx: CGContext, width w: CGFloat, height h: CGFloat, image: CGImage?, fade: Double,
+                                      snap: DashSnapshot, style: DashStyle, time: Date) {
+        if fade > 0 { draw(ctx, width: w, height: h, snap: snap, style: style, time: time) }
+        ctx.saveGState()
+        ctx.setAlpha(CGFloat(1 - min(fade, 1)))
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        if let image {
+            let iw = CGFloat(image.width), ih = CGFloat(image.height)
+            let scale = max(w / iw, h / ih)
+            let dw = iw * scale, dh = ih * scale
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: (w - dw) / 2, y: (h - dh) / 2, width: dw, height: dh))
+        }
+        ctx.restoreGState()
     }
 
     static func introImage(style: DashStyle, snap: DashSnapshot, progress: Double,
@@ -141,7 +212,11 @@ final class DashboardSource: FrameSource {
     private func key(_ s: DashSnapshot, _ st: DashStyle, _ v: Int, _ time: Date) -> String {
         let sector = s.heading < 0 ? -1 : Int((s.heading + 22.5) / 45) % 8
         let minute = Int(time.timeIntervalSince1970 / 60)
-        return "\(v)|\(s.speedKmh)|\(s.hasFix)|\(sector)|\(Int(s.tripKm * 10))|\(s.battery)|\(s.charging)|\(s.maxKmh)|\(minute)"
+        let red = st.blink && s.hasFix && s.speedKmh >= st.redFromKmh
+        let phase = red ? Int(time.timeIntervalSince1970 * 4) % 2 : -1
+        let temp = s.temperature.map { Int($0.rounded()) } ?? -999
+        let alt = s.altitude.map { Int($0 / 5) } ?? -1
+        return "\(v)|\(s.speedKmh)|\(s.hasFix)|\(sector)|\(Int(s.tripKm * 10))|\(s.battery)|\(s.charging)|\(s.maxKmh)|\(minute)|\(phase)|\(temp)|\(s.weather ?? "")|\(alt)|\(s.rideSeconds / 60)"
     }
 
     private static func draw(_ ctx: CGContext, width w: CGFloat, height h: CGFloat,
@@ -157,8 +232,9 @@ final class DashboardSource: FrameSource {
         let bottom = h * st.safeBottom
         let area = CGRect(x: 0, y: bottom, width: w, height: h - bottom)
         let speed = displaySpeed(s.speedKmh, st.unit)
-        let over = st.speedAlert > 0 && s.hasFix && speed > st.speedAlert
-        let speedColor = over ? st.alert : st.text
+        let gaugeFraction = s.hasFix ? Double(s.speedKmh) / Double(st.gaugeMaxKmh) : 0
+        let over = s.hasFix && s.speedKmh >= st.redFromKmh
+        let speedColor = !s.hasFix ? st.text : (over ? st.alert : (s.speedKmh >= st.warnFromKmh ? st.warn : st.text))
         let speedText = s.hasFix ? "\(speed)" : "--"
         let unitText = st.unit == .kmh ? "km/h" : "mph"
 
@@ -170,32 +246,34 @@ final class DashboardSource: FrameSource {
         case .minimal:
             drawMinimal(ctx, area, st, time, speedText, unitText, speedColor)
         case .arc:
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             drawArc(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         case .sport:
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             drawSport(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         case .ring:
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             drawRing(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         case .digital:
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             drawDigital(ctx, area, s, st, time, s.hasFix ? speed : -1, unitText, speedColor, fraction: fraction, over: over)
         case .column:
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             drawColumn(ctx, area, s, st, time, speedText, unitText, speedColor, fraction: fraction, over: over)
         }
 
         let ownGauge = [.arc, .sport, .ring, .digital, .column].contains(st.layout)
         if st.showSpeedBar && !ownGauge && (s.hasFix || st.layout != .classic) {
-            let fraction = s.hasFix ? Double(speed) / Double(barMax(st.unit)) : 0
+            let fraction = gaugeFraction
             speedBar(ctx, barRect(st.layout, area), fraction: fraction, style: st, over: over)
         }
 
-        if over {
-            ctx.setFillColor(st.alert)
-            ctx.fill(CGRect(x: 0, y: h - 8, width: w, height: 8))
-            ctx.fill(CGRect(x: 0, y: bottom, width: w, height: 8))
+        if over && st.blink && Int(time.timeIntervalSince1970 * 4) % 2 == 0 {
+            let frame = CGRect(x: 6, y: bottom + 6, width: w - 12, height: h - bottom - 12)
+            ctx.setStrokeColor(st.alert)
+            ctx.setLineWidth(10)
+            ctx.addPath(CGPath(roundedRect: frame, cornerWidth: 18, cornerHeight: 18, transform: nil))
+            ctx.strokePath()
         }
         if !s.hasFix {
             let msg = L.dashWaitGPS.text(st.language)
@@ -280,12 +358,25 @@ final class DashboardSource: FrameSource {
     private static func infoLines(_ s: DashSnapshot, _ st: DashStyle) -> [(String, CGColor)] {
         var out = [(String, CGColor)]()
         let lang = st.language
+        if st.showTemp, let temp = s.temperature {
+            var label = "\(Int(temp.rounded()))°C"
+            if let w = s.weather, !w.isEmpty { label += " \(w)" }
+            out.append((label, st.text))
+        }
         if st.showTrip {
             let dist = st.unit == .kmh ? s.tripKm : s.tripKm * 0.621371
             out.append((String(format: "%@ %.1f %@", L.dashTrip.text(lang), dist, st.unit == .kmh ? "km" : "mi"), st.secondary))
         }
         if st.showMax {
             out.append(("\(L.dashMax.text(lang)) \(displaySpeed(s.maxKmh, st.unit))", st.secondary))
+        }
+        if st.showRideTime && s.rideSeconds > 0 {
+            let m = s.rideSeconds / 60
+            out.append((String(format: "%@ %d:%02d", L.dashRideTime.text(lang), m / 60, m % 60), st.secondary))
+        }
+        if st.showAltitude, let alt = s.altitude {
+            let value = st.unit == .kmh ? "\(Int(alt.rounded())) m" : "\(Int((alt * 3.28084).rounded())) ft"
+            out.append(("\(L.dashAltitude.text(lang)) \(value)", st.secondary))
         }
         if st.showBattery && s.battery >= 0 {
             let label = "\(L.dashBattery.text(lang)) \(s.battery)%\(s.charging ? " ϟ" : "")"
@@ -294,7 +385,6 @@ final class DashboardSource: FrameSource {
         return out
     }
 
-    private static func barMax(_ unit: AppSettings.SpeedUnit) -> Int { unit == .kmh ? 160 : 100 }
 
     private static func barRect(_ layout: AppSettings.DashLayout, _ a: CGRect) -> CGRect {
         let w = a.width, h = a.height
@@ -313,8 +403,7 @@ final class DashboardSource: FrameSource {
         let unlit = st.secondary.copy(alpha: 0.18) ?? st.secondary
         for i in 0..<count {
             let seg = CGRect(x: r.minX + CGFloat(i) * (segW + gap), y: r.minY, width: segW, height: r.height)
-            let hot = over || i >= count - 4
-            ctx.setFillColor(i < lit ? (hot ? st.alert : st.accent) : unlit)
+            ctx.setFillColor(i < lit ? st.zone(Double(i + 1) / Double(count)) : unlit)
             ctx.addPath(CGPath(roundedRect: seg, cornerWidth: min(segW, r.height) * 0.3,
                                cornerHeight: min(segW, r.height) * 0.3, transform: nil))
             ctx.fillPath()
@@ -340,7 +429,7 @@ final class DashboardSource: FrameSource {
 
         let bottom = h * st.safeBottom
         let a = CGRect(x: 0, y: bottom, width: w, height: h - bottom)
-        let value = Int((sweep * Double(barMax(st.unit))).rounded())
+        let value = Int((sweep * Double(st.gaugeMaxDisplay)).rounded())
         let numSize = a.height * 0.42
         let num = "\(value)"
         let nw = textWidth(num, size: numSize, font: st.font, weight: .heavy)
@@ -434,14 +523,13 @@ final class DashboardSource: FrameSource {
             let outer = CGPoint(x: c.x + CGFloat(cos(ang)) * r, y: c.y + CGFloat(sin(ang)) * r)
             let inner = CGPoint(x: c.x + CGFloat(cos(ang)) * (r - len), y: c.y + CGFloat(sin(ang)) * (r - len))
             let lit = fraction > 0 && t <= fraction + 0.0001
-            let hot = over || t > 0.85
-            ctx.setStrokeColor(lit ? (hot ? st.alert : st.accent) : unlit)
+            ctx.setStrokeColor(lit ? st.zone(t) : (t >= st.redFraction ? (st.alert.copy(alpha: 0.35) ?? unlit) : unlit))
             ctx.setLineWidth(major ? 6 : 3.5)
             ctx.move(to: inner)
             ctx.addLine(to: outer)
             ctx.strokePath()
             if major {
-                let label = "\(Int((t * Double(barMax(st.unit))).rounded()))"
+                let label = "\(Int((t * Double(st.gaugeMaxDisplay)).rounded()))"
                 let ls = h * 0.05
                 let lw = textWidth(label, size: ls, font: st.font, weight: .semibold)
                 let lr = r * 0.72
@@ -486,8 +574,7 @@ final class DashboardSource: FrameSource {
             let t = CGFloat(i) / CGFloat(count - 1)
             let segH = bar.height * (0.35 + 0.65 * t)
             let rect = CGRect(x: bar.minX + CGFloat(i) * (segW + gap), y: bar.minY, width: segW, height: segH)
-            let hot = over || i >= count - 6
-            ctx.setFillColor(i < lit ? (hot ? st.alert : st.accent) : unlit)
+            ctx.setFillColor(i < lit ? st.zone(Double(i + 1) / Double(count)) : unlit)
             ctx.fill(rect)
         }
         ctx.setFillColor(st.accent.copy(alpha: 0.5) ?? st.accent)
@@ -525,7 +612,6 @@ final class DashboardSource: FrameSource {
         let start = CGFloat(225.0 * .pi / 180)
         let sweep = CGFloat(270.0 * .pi / 180)
         let f = CGFloat(min(max(fraction, 0), 1))
-        let hotFrom: CGFloat = 0.85
 
         ctx.setLineCap(.round)
         ctx.setLineWidth(lineW)
@@ -533,19 +619,11 @@ final class DashboardSource: FrameSource {
         ctx.addArc(center: c, radius: radius, startAngle: start, endAngle: start - sweep, clockwise: true)
         ctx.strokePath()
 
-        if f > 0 {
-            let coolEnd = over ? 0 : min(f, hotFrom)
-            if coolEnd > 0 {
-                ctx.setStrokeColor(st.accent)
-                ctx.addArc(center: c, radius: radius, startAngle: start, endAngle: start - sweep * coolEnd, clockwise: true)
-                ctx.strokePath()
-            }
-            if over || f > hotFrom {
-                let from = over ? 0 : hotFrom
-                ctx.setStrokeColor(st.alert)
-                ctx.addArc(center: c, radius: radius, startAngle: start - sweep * from, endAngle: start - sweep * f, clockwise: true)
-                ctx.strokePath()
-            }
+        let warnF = CGFloat(st.warnFraction), redF = CGFloat(st.redFraction)
+        for (from, to, col) in [(CGFloat(0), min(f, warnF), st.accent), (warnF, min(f, redF), st.warn), (redF, f, st.alert)] where to > from {
+            ctx.setStrokeColor(col)
+            ctx.addArc(center: c, radius: radius, startAngle: start - sweep * from, endAngle: start - sweep * to, clockwise: true)
+            ctx.strokePath()
         }
 
         let ns = h * 0.30
@@ -661,13 +739,12 @@ final class DashboardSource: FrameSource {
             let t = CGFloat(i) / CGFloat(count - 1)
             let segW = colRect.width * (0.45 + 0.55 * t)
             let r = CGRect(x: colRect.maxX - segW, y: colRect.minY + CGFloat(i) * (segH + gap), width: segW, height: segH)
-            let hot = over || i >= count - 3
-            ctx.setFillColor(i < lit ? (hot ? st.alert : st.accent) : unlit)
+            ctx.setFillColor(i < lit ? st.zone(Double(i + 1) / Double(count)) : unlit)
             ctx.addPath(CGPath(roundedRect: r, cornerWidth: segH * 0.3, cornerHeight: segH * 0.3, transform: nil))
             ctx.fillPath()
         }
         let ls = h * 0.045
-        for (frac, label) in [(0.0, "0"), (0.5, "\(barMax(st.unit) / 2)"), (1.0, "\(barMax(st.unit))")] {
+        for (frac, label) in [(0.0, "0"), (0.5, "\(st.gaugeMaxDisplay / 2)"), (1.0, "\(st.gaugeMaxDisplay)")] {
             let y = colRect.minY + CGFloat(frac) * (colRect.height - segH) + segH * 0.15
             let lw = textWidth(label, size: ls, font: st.font, weight: .semibold)
             text(ctx, label, size: ls, color: st.secondary, x: colRect.minX - w * 0.07 - lw / 2, y: y, font: st.font, weight: .semibold)

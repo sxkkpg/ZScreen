@@ -50,7 +50,7 @@ struct RootView: View {
                 SplashView(accent: .brand)
                     .transition(.opacity)
                     .task {
-                        try? await Task.sleep(nanoseconds: 1_100_000_000)
+                        try? await Task.sleep(nanoseconds: 1_900_000_000)
                         withAnimation(.easeOut(duration: 0.35)) { splash = false }
                     }
             }
@@ -62,15 +62,18 @@ struct RootView: View {
 struct SplashView: View {
     let accent: Color
     @State private var shown = false
-    @State private var fill: CGFloat = 0
+    @State private var start = Date()
+
+    private static let segments = 24
+    private static let sweep: TimeInterval = 1.5
 
     var body: some View {
         ZStack {
             Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea()
-            VStack(spacing: 22) {
+            VStack(spacing: 26) {
                 Image("Logo")
                     .resizable()
-                    .frame(width: 112, height: 112)
+                    .frame(width: 104, height: 104)
                     .scaleEffect(shown ? 1 : 0.7)
                     .opacity(shown ? 1 : 0)
                 Text(AppInfo.name)
@@ -78,17 +81,31 @@ struct SplashView: View {
                     .foregroundStyle(.white)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown ? 0 : 10)
-                Capsule()
-                    .fill(Color.white.opacity(0.1))
-                    .frame(width: 150, height: 6)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(accent).frame(width: 150 * fill, height: 6)
+                TimelineView(.animation) { ctx in
+                    let p = min(ctx.date.timeIntervalSince(start) / Self.sweep, 1)
+                    let eased = 1 - pow(1 - p, 2.2)
+                    let lit = Int((eased * Double(Self.segments)).rounded())
+                    HStack(alignment: .bottom, spacing: 4) {
+                        ForEach(0..<Self.segments, id: \.self) { i in
+                            let t = Double(i) / Double(Self.segments - 1)
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(i < lit ? Self.zone(t) : Color.white.opacity(0.10))
+                                .frame(width: 7, height: 10 + 18 * t)
+                        }
                     }
+                }
+                .frame(height: 30)
             }
         }
         .onAppear {
+            start = Date()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { shown = true }
-            withAnimation(.easeInOut(duration: 0.9).delay(0.1)) { fill = 1 }
         }
+    }
+
+    private static func zone(_ t: Double) -> Color {
+        if t >= 0.85 { return Color(red: 1.0, green: 0.27, blue: 0.23) }
+        if t >= 0.62 { return Color(red: 1.0, green: 0.77, blue: 0.0) }
+        return Color(red: 0.40, green: 0.62, blue: 1.0)
     }
 }

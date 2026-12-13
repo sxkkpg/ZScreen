@@ -20,6 +20,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var keepAlive: DispatchSourceTimer?
     private var lastScaled: CVPixelBuffer?
     private var lastEncodeAt: CFTimeInterval = 0
+    private var wanted = false
+    private var fresh = false
+    private var relayInterval: CFTimeInterval = 1.0 / 25
 
     private var minFrameInterval: CFTimeInterval = 1.0 / 15
     private var lastFrameAt: CFTimeInterval = 0
@@ -50,6 +53,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
                                       bitrate: cfg.bitrate, keyIntervalSec: cfg.keyIntervalSec)
             enc.onAccessUnit = { [weak client] au, key in client?.send(au, key: key) }
             client.onKeyFrameRequest = { [weak self] in self?.encodeQ.async { self?.encoder?.requestKeyFrame() } }
+            client.onFrameRequest = { [weak self] in
+                self?.encodeQ.async {
+                    self?.wanted = true
+                    self?.sendIfWanted()
+                }
+            }
             client.onClosed = { [weak self] in
                 self?.finishBroadcastWithError(NSError(domain: "ZScreen", code: 2, userInfo: [
                     NSLocalizedDescriptionKey: "ZScreen หยุดเชื่อมต่อกับจอรถแล้ว",
@@ -61,7 +70,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             scaler = sc
             route = .relay
             lock.unlock()
-            minFrameInterval = 0.95 / Double(max(cfg.fps, 1))
+            minFrameInterval = 0.8 / Double(max(cfg.fps, 1))
+            encodeQ.sync { relayInterval = 0.9 / Double(max(cfg.fps, 1)) }
             startKeepAlive()
             SharedSettings.appendBroadcastLog("mirror joined the app's bike link \(cfg.width)x\(cfg.height)@\(cfg.fps)")
         } catch {
@@ -97,13 +107,24 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func startKeepAlive() {
         let t = DispatchSource.makeTimerSource(queue: encodeQ)
-        t.schedule(deadline: .now() + 0.25, repeating: 0.25, leeway: .milliseconds(50))
+        t.schedule(deadline: .now() + 0.05, repeating: 0.05, leeway: .milliseconds(10))
         t.setEventHandler { [weak self] in
-            guard let self, let pb = self.lastScaled, CACurrentMediaTime() - self.lastEncodeAt >= 0.25 else { return }
-            self.encode(pb)
+            guard let self else { return }
+            if CACurrentMediaTime() - self.lastEncodeAt >= 1.0 { self.wanted = true }
+            self.sendIfWanted()
         }
         t.resume()
         keepAlive = t
+    }
+
+    private func sendIfWanted() {
+        guard wanted, let pb = lastScaled else { return }
+        let since = CACurrentMediaTime() - lastEncodeAt
+        guard since >= relayInterval || fresh else { return }
+        guard since >= relayInterval * 0.5 else { return }
+        wanted = false
+        fresh = false
+        encode(pb)
     }
 
     private func encode(_ pb: CVPixelBuffer) {
@@ -151,7 +172,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
         case .relay:
             encodeQ.async {
                 self.lastScaled = out
-                self.encode(out)
+                self.fresh = true
+                self.sendIfWanted()
             }
         case .standalone:
             session?.pushFrame(out)

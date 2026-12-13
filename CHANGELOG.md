@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.10.0
+- Gauge zones: set the top of the scale for your bike (default 130 km/h), where it turns yellow
+  (default 100) and red (default 115). Every layout colours its bar by zone, and the screen edge
+  flashes in the red zone. The old single speed alert is replaced by this. Yellow colour is editable.
+- New dashboard fields: temperature and weather (Open-Meteo, position rounded to about 1 km, every
+  ~15 minutes, can be turned off), ride time and altitude.
+- Your own welcome clip: pick a video up to 8 seconds; it fills the bike screen on connect and fades
+  into the dashboard. Previewable in the designer.
+- Mirror is now pull-driven like the dashboard: the app asks the broadcast for a frame only when the
+  bike wants one, and the broadcast encodes the newest screen. This removes the queue that made
+  mirroring lag and stall.
+- The screen margin is fixed at 10% and no longer adjustable; the keyframe and forced-software options
+  were removed from Advanced.
+- Launch screen: a longer tach sweep from blue to yellow to red.
+
 ## 1.9.0
 - Two new layouts: Digital (seven-segment LCD digits with unlit "ghost" segments) and Column
   (vertical LED column with a 0 / half / max scale).

@@ -163,8 +163,6 @@ struct AdvancedSettingsView: View {
                 Stepper("\(model.t(.dashKbps)): \(model.dashKbps)", value: $model.dashKbps, in: 400...3000, step: 200)
                 Stepper("\(model.t(.mirrorFps)): \(model.mirrorFps)", value: $model.mirrorFps, in: 10...30, step: 5)
                 Stepper("\(model.t(.mirrorKbps)): \(model.mirrorKbps)", value: $model.mirrorKbps, in: 800...4000, step: 250)
-                Stepper("\(model.t(.keyframe)): \(model.keyInterval)", value: $model.keyInterval, in: 1...4)
-                Toggle(model.t(.forceSoftware), isOn: $model.forceSoftware)
             } header: {
                 Text(model.t(.video))
             } footer: {

@@ -6,6 +6,8 @@ import EasyConnKit
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var last: CLLocation?
+    private var lastMovingAt: Date?
+    private var rideTime: TimeInterval = 0
     private var filter = SpeedFilter()
     private var staleTimer: Timer?
     private(set) var snapshot = DashSnapshot()
@@ -55,9 +57,14 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         staleTimer = nil
     }
 
+    var coordinate: CLLocationCoordinate2D? { last?.coordinate }
+
     func resetTrip() {
         snapshot.tripKm = 0
         snapshot.maxKmh = 0
+        snapshot.rideSeconds = 0
+        rideTime = 0
+        lastMovingAt = nil
         onUpdate?(snapshot)
     }
 
@@ -90,6 +97,15 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             snapshot.hasFix = true
             let kmh = filter.update(speed: loc.speed, accuracy: loc.speedAccuracy, at: Date())
             snapshot.speedKmh = kmh
+            let now = Date()
+            if kmh > 0 {
+                if let prev = lastMovingAt { rideTime += min(now.timeIntervalSince(prev), 5) }
+                lastMovingAt = now
+            } else {
+                lastMovingAt = nil
+            }
+            snapshot.rideSeconds = Int(rideTime)
+            if loc.verticalAccuracy > 0 && loc.verticalAccuracy < 30 { snapshot.altitude = loc.altitude }
             snapshot.maxKmh = max(snapshot.maxKmh, kmh)
             if loc.course >= 0 && kmh >= 5 { snapshot.heading = loc.course }
             if let last, kmh > 0 {
