@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+- The app and README now say that the bike's SET button has to be held until the QR page shows on
+  every ride (the bike only accepts a phone while that page is open).
+
 ## 1.14.0
 - Launch screen is just the tach sweep: no logo, no name.
 - New icon: a rising tach bar across the top (white into yellow, one red bar lit) over a

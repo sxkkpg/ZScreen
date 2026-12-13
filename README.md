@@ -77,12 +77,12 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 - **กล้อง** ใช้สแกน QR
 
 **ที่รถ (ทำครั้งเดียว)**
-1. เปิดเมนูฉายจอบนรถจนขึ้น QR
+1. บนรถ กดปุ่ม **SET ค้างไว้** จนจอขึ้นหน้า QR
 2. กด **สแกน QR** แล้วเล็งไปที่จอรถ แอปจะปรับแสงให้เอง
 3. แอปคัดลอกรหัส Wi-Fi ให้แล้ว ไปที่ ตั้งค่า › Wi-Fi เลือก Wi-Fi ของรถแล้ววางรหัส
 4. กลับมาที่แอป รอจนขึ้น **LIVE**
 
-**ครั้งต่อไป** ติดรถ แล้วเปิดแอป
+**ครั้งต่อไป** ติดรถ → กดปุ่ม **SET ค้างไว้** ให้ขึ้นหน้า QR (จอรถจะรับการเชื่อมต่อเฉพาะตอนเปิดหน้านี้ ต้องทำทุกครั้งที่ติดรถ) → เปิดแอป แอปจะเชื่อมต่อให้เอง
 
 **แชร์จอ** กดเชื่อมต่อให้ขึ้น LIVE ก่อน แล้วไปแท็บ Mirror › **เริ่มแชร์จอ** › Start Broadcast จากนั้นเปิดแอปนำทาง แล้วหมุน iPhone เป็นแนวนอน
 
@@ -94,7 +94,7 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 
 | อาการ | วิธีแก้ |
 |---|---|
-| หาจอรถไม่เจอ | เปิดหน้า QR บนรถค้างไว้ · iPhone ต้องต่อ Wi-Fi ของรถ ไม่ใช่เน็ตบ้าน · เปิด ตั้งค่า › ZScreen › เครือข่ายเฉพาะที่ |
+| หาจอรถไม่เจอ | กด SET บนรถค้างไว้ให้ขึ้นหน้า QR แล้วเปิดค้างไว้ · iPhone ต้องต่อ Wi-Fi ของรถ ไม่ใช่เน็ตบ้าน · เปิด ตั้งค่า › ZScreen › เครือข่ายเฉพาะที่ |
 | สแกน QR ไม่ติด | เล็งค้างไว้สักครู่ หรือถ่ายรูปจอรถแล้วกด "จากรูป" |
 | แชร์จอแล้วจอรถค้าง | กดเชื่อมต่อให้ขึ้น LIVE ก่อนแล้วค่อยแชร์จอ ถ้าจอรถค้างไปแล้ว ให้ดับรถแล้วติดใหม่หนึ่งครั้ง |
 | ล็อกจอแล้วภาพหยุด | อนุญาตตำแหน่ง · อย่าปัดปิดแอป · ปิดโหมดประหยัดพลังงานระหว่างขี่ |
@@ -144,7 +144,7 @@ EasyConn/Carbit, the ones that show a pairing QR code. It is built for the Zonte
 - **Info strip:** clock, heading, temperature, trip, ride time, average, max, altitude and battery.
 - **Screen sharing:** works with navigation apps and switches over the open link, so the bike doesn't freeze.
 - **Customising:** 8 layouts, 13 colour presets plus your own themes, backgrounds, fonts, and a welcome animation or your own clip.
-- **Setup:** scan the QR once. After that, opening the app is enough.
+- **Setup:** scan the QR once. On every ride, hold the bike's SET button until the QR page shows, then open the app and it connects on its own.
 
 To install, download `ZScreen.ipa` from [Releases](../../releases/latest) and install it with [Sideloadly](https://sideloadly.io).
 It needs iOS 16 or later. On a free Apple ID you have to re-install every 7 days.
