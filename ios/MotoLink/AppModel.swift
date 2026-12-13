@@ -7,7 +7,7 @@ import EasyConnKit
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Mode: Equatable { case off, bike, demo }
+    enum Mode: Equatable { case off, bike }
 
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
@@ -56,7 +56,8 @@ final class AppModel: ObservableObject {
 
     let preview = DashPreviewRenderer()
     private var session: EasyConnSession?
-    private var demoDash: DemoDash?
+    private var relay: MirrorRelayServer?
+    @Published private(set) var mirrorOnBikeLink = false
     private let dashboard: DashboardSource
     private let location = LocationProvider()
     private var lnBrowser: NWBrowser?
@@ -171,7 +172,17 @@ final class AppModel: ObservableObject {
 
     var previewIsSample: Bool { !snapshot.hasFix }
 
+    func introFrame(_ progress: Double) -> UIImage {
+        DashboardSource.introImage(style: DashStyle(settings: settings, image: backgroundImage),
+                                   snap: Self.previewSnapshot(snapshot), progress: progress)
+    }
+
+    func replayIntro() {
+        if state == .streaming { dashboard.playIntro() }
+    }
+
     private var stateSince = Date()
+    @Published private(set) var connectedAt: Date?
 
     func statusHint(now: Date = Date()) -> String? {
         let elapsed = now.timeIntervalSince(stateSince)
@@ -185,7 +196,7 @@ final class AppModel: ObservableObject {
         case .waitingForBike, .handshaking:
             return elapsed > 8 ? t(.hintWaitingLong) : nil
         case .streaming:
-            return mode == .demo ? t(.hintDemo) : t(.hintStreaming)
+            return t(.hintStreaming)
         case .failed:
             return nil
         }
@@ -195,7 +206,10 @@ final class AppModel: ObservableObject {
         guard old != state else { return }
         stateSince = Date()
         switch state {
-        case .streaming: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .streaming:
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if settings.showIntro { dashboard.playIntro() }
+            connectedAt = Date()
         case .failed: UINotificationFeedbackGenerator().notificationOccurred(.error)
         default: break
         }
@@ -316,7 +330,6 @@ final class AppModel: ObservableObject {
     }
 
     func startBike() { start(.bike) }
-    func startDemo() { start(.demo) }
 
     private func start(_ m: Mode) {
         guard mode == .off else { return }
@@ -327,14 +340,6 @@ final class AppModel: ObservableObject {
         var cfg = SharedSettings.sessionConfig(fps: dashFps, kbps: dashKbps)
         let b = UIScreen.main.nativeBounds
         cfg.phoneScreen = (Int(b.width), Int(b.height))
-        if m == .demo {
-            cfg.bikeHost = "127.0.0.1"
-            cfg.requireWifi = false
-            let d = DemoDash()
-            d.onLog = { [weak self] line in Task { @MainActor in self?.log(line) } }
-            do { try d.start() } catch { log("demo dash failed: \(error)"); return }
-            demoDash = d
-        }
         do {
             let s = try EasyConnSession(config: cfg, source: dashboard)
             s.onLog = { [weak self] line in Task { @MainActor in self?.log(line) } }
@@ -349,24 +354,25 @@ final class AppModel: ObservableObject {
             if forceSoftware { s.setForceSoftware(true) }
             try s.start()
             session = s
+            startRelay(for: s)
             mode = m
             preview.reset()
             location.start(background: true)
             UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn
             startStats()
-            log(m == .demo ? "demo mode started" : "connecting to the bike (\(dashFps) fps, \(dashKbps) kbps)")
+            log("connecting to the bike (\(dashFps) fps, \(dashKbps) kbps)")
         } catch {
-            demoDash?.stop(); demoDash = nil
             state = .failed(error.localizedDescription)
             log("start failed: \(error)")
         }
     }
 
     func stop() {
+        relay?.stop()
+        relay = nil
+        mirrorOnBikeLink = false
         session?.stop()
         session = nil
-        demoDash?.stop()
-        demoDash = nil
         mode = .off
         state = .idle
         if !mirrorArmed { location.stop() }
@@ -424,13 +430,33 @@ final class AppModel: ObservableObject {
         if mode == .off { location.stop() }
     }
 
+    private func startRelay(for s: EasyConnSession) {
+        let fps = mirrorFps, kbps = mirrorKbps, key = Double(keyInterval)
+        let server = MirrorRelayServer { [weak s] in
+            guard let size = s?.videoSize() else { return nil }
+            return RelayConfig(width: size.width, height: size.height, fps: fps, bitrate: kbps * 1000, keyIntervalSec: key)
+        }
+        server.onLog = { [weak self] line in Task { @MainActor in self?.log(line) } }
+        server.onAccessUnit = { [weak s] au, isKey in s?.pushEncoded(au, key: isKey) }
+        server.onClientChange = { [weak self, weak s] on in
+            s?.setRelay(on)
+            Task { @MainActor in self?.mirrorOnBikeLink = on }
+        }
+        s.onRelayKeyFrameNeeded = { [weak server] in server?.requestKeyFrame() }
+        do {
+            try server.start()
+            relay = server
+        } catch {
+            log("mirror relay unavailable: \(error)")
+        }
+    }
+
     private func captureChanged() {
         let now = UIScreen.main.isCaptured
         guard now != screenCaptured else { return }
         screenCaptured = now
         if now {
-            if mode == .bike { stop() }
-            log("screen sharing started")
+            log(mode == .bike ? "screen sharing started, waiting for the mirror to join the bike link" : "screen sharing started")
         } else {
             log("screen sharing ended")
             guard mirrorArmed, settings.dashWhenMirrorStops, mode == .off else { return }
@@ -485,10 +511,10 @@ final class AppModel: ObservableObject {
     var statusText: String {
         switch state {
         case .idle: return t(.stIdle)
-        case .probing: return mode == .demo ? t(.stProbingDemo) : t(.stProbing)
+        case .probing: return t(.stProbing)
         case .waitingForBike: return t(.stWaiting)
         case .handshaking: return t(.stHandshake)
-        case .streaming: return mode == .demo ? t(.stStreamingDemo) : t(.stStreaming)
+        case .streaming: return t(.stStreaming)
         case .failed(let why):
             if why == EasyConnSession.localNetworkDenied { return t(.lnDenied) }
             return "\(t(.stFailed)): \(why)"

@@ -4,12 +4,18 @@ import PhotosUI
 struct DashDesignView: View {
     @EnvironmentObject var model: AppModel
     @State private var photo: PhotosPickerItem?
+    @State private var introStart: Date?
 
     var body: some View {
         Form {
             Section {
                 Group {
-                    if let img = model.dashPreview {
+                    if let start = introStart {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                            let p = ctx.date.timeIntervalSince(start) / DashboardSource.introLength
+                            Image(uiImage: model.introFrame(min(p, 0.999))).resizable()
+                        }
+                    } else if let img = model.dashPreview {
                         Image(uiImage: img).resizable()
                     } else {
                         Color.black
@@ -18,6 +24,17 @@ struct DashDesignView: View {
                     .aspectRatio(800.0 / 416.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Button {
+                    introStart = Date()
+                    model.replayIntro()
+                    Task {
+                        try? await Task.sleep(nanoseconds: UInt64(DashboardSource.introLength * 1_000_000_000))
+                        introStart = nil
+                    }
+                } label: {
+                    Label(model.t(.replayIntro), systemImage: "play.circle.fill")
+                }
+                .disabled(introStart != nil)
             } header: {
                 Text(model.t(.preview))
             }
@@ -26,12 +43,43 @@ struct DashDesignView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(DashTheme.presets) { preset in
-                            Button { model.settings.theme = preset } label: { swatch(preset) }
+                            Button { pick(preset) } label: { swatch(preset) }
                                 .buttonStyle(.plain)
                         }
                     }
                     .padding(.vertical, 4)
                 }
+            }
+
+            Section {
+                if !model.settings.customThemes.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(model.settings.customThemes) { mine in
+                                Button { pick(mine) } label: { swatch(mine) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            withAnimation { model.settings.customThemes.removeAll { $0.id == mine.id } }
+                                        } label: {
+                                            Label(model.t(.deleteTheme), systemImage: "trash")
+                                        }
+                                    }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                Button {
+                    withAnimation { saveCurrentTheme() }
+                } label: {
+                    Label(model.t(.saveTheme), systemImage: "plus.circle.fill")
+                }
+                .disabled(model.settings.customThemes.count >= 12)
+            } header: {
+                Text(model.t(.myThemes))
+            } footer: {
+                Text(model.t(.myThemesHint))
             }
 
             Section(model.t(.dashColors)) {
@@ -47,6 +95,15 @@ struct DashDesignView: View {
                     Text(model.t(.layoutClassic)).tag(AppSettings.DashLayout.classic)
                     Text(model.t(.layoutBig)).tag(AppSettings.DashLayout.bigSpeed)
                     Text(model.t(.layoutMinimal)).tag(AppSettings.DashLayout.minimal)
+                    Text(model.t(.layoutArc)).tag(AppSettings.DashLayout.arc)
+                    Text(model.t(.layoutSport)).tag(AppSettings.DashLayout.sport)
+                }
+                Picker(model.t(.bgStyle), selection: $model.settings.backgroundStyle) {
+                    Text(model.t(.bgSolid)).tag(AppSettings.BackgroundStyle.solid)
+                    Text(model.t(.bgGradient)).tag(AppSettings.BackgroundStyle.gradient)
+                    Text(model.t(.bgGlow)).tag(AppSettings.BackgroundStyle.glow)
+                    Text(model.t(.bgCarbon)).tag(AppSettings.BackgroundStyle.carbon)
+                    Text(model.t(.bgGrid)).tag(AppSettings.BackgroundStyle.grid)
                 }
                 Picker(model.t(.font), selection: $model.settings.fontStyle) {
                     Text(model.t(.fontStandard)).tag(AppSettings.FontStyle.standard)
@@ -68,6 +125,8 @@ struct DashDesignView: View {
                 Toggle(model.t(.fieldTrip), isOn: $model.settings.showTrip)
                 Toggle(model.t(.fieldMax), isOn: $model.settings.showMax)
                 Toggle(model.t(.fieldBattery), isOn: $model.settings.showBattery)
+                Toggle(model.t(.fieldSpeedBar), isOn: $model.settings.showSpeedBar)
+                Toggle(model.t(.welcomeAnim), isOn: $model.settings.showIntro)
                 Stepper(alertLabel, value: $model.settings.speedAlert, in: 0...250, step: 10)
             }
 
@@ -108,6 +167,18 @@ struct DashDesignView: View {
         }
     }
 
+    private func pick(_ theme: DashTheme) {
+        withAnimation(.easeInOut(duration: 0.2)) { model.settings.theme = theme }
+    }
+
+    private func saveCurrentTheme() {
+        var t = model.settings.theme
+        t.id = "mine-" + UUID().uuidString.prefix(8).lowercased()
+        t.name = "\(model.t(.myThemeName)) \(model.settings.customThemes.count + 1)"
+        model.settings.customThemes.append(t)
+        model.settings.theme = t
+    }
+
     private var alertLabel: String {
         let unit = model.settings.unit == .kmh ? "km/h" : "mph"
         let value = model.settings.speedAlert == 0 ? model.t(.speedAlertOff) : "\(model.settings.speedAlert) \(unit)"
@@ -127,7 +198,7 @@ struct DashDesignView: View {
             .frame(width: 72, height: 44)
             .overlay(RoundedRectangle(cornerRadius: 10)
                 .stroke(selected ? Color(hex: model.settings.appAccentHex) : Color.primary.opacity(0.1), lineWidth: selected ? 3 : 1))
-            Text(t.id.capitalized).font(.caption2)
+            Text(t.title).font(.caption2).lineLimit(1)
         }
     }
 }

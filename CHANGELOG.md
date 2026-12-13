@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0
+- Mirror no longer freezes the bike. With the dashboard connected, the broadcast hands its video to the
+  app over a local (loopback) link and the app sends it down the connection that is already open, so
+  the dash never has to reconnect. Ending the broadcast switches straight back to the dashboard.
+  Without an open connection the broadcast still connects on its own, as before.
+- Two new gauge layouts: Arc (tick-mark speedometer with scale) and Sport (rising LED bar).
+- Background styles: solid, gradient, glow, carbon, grid. Three more presets: emerald, arctic, violet.
+- My themes: save the current colours as your own theme, long-press to delete.
+- The welcome animation no longer shows any text, only the sweep and the unit.
+- New icon: arc gauge on a dark screen.
+- Wording pass over the Thai and English text; new help topic for the Mirror freeze.
+
+## 1.5.0
+- Welcome animation on the bike when it connects: the speed bar sweeps to full and back, then fades
+  into the dashboard. It can be previewed and replayed from the dashboard designer, or turned off.
+- LED-style speed bar on every layout (the last segments use the alert colour), phone charging state.
+- Four new colour presets: neon, carbon, gold, sunset.
+- Home screen: one main button (scan, then connect), a "connected" badge, LIVE tag, phone battery tile.
+- Animated launch screen. Demo mode removed. Logo removed from the home toolbar.
+- Opening the Mirror tab no longer cuts the dashboard; the bike link only stops when the broadcast
+  actually starts, and the broadcast retries its ports for a few seconds instead of failing.
+
 ## 1.4.0
 - Lower latency: frames are rendered and encoded when the dash asks for one, so nothing waits in a queue.
 - Speed reads 0 as soon as the bike stops: GPS jitter is filtered, and a lost fix drops to 0 after 2.5 s.

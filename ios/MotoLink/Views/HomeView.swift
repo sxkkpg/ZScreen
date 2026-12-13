@@ -4,6 +4,7 @@ import EasyConnKit
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @State private var scanning = false
+    @State private var showConnected = false
 
     private var accent: Color { Color(hex: model.settings.appAccentHex) }
 
@@ -15,25 +16,17 @@ struct HomeView: View {
                     controls
                     if model.isRunning {
                         stats.transition(.move(edge: .top).combined(with: .opacity))
-                    } else {
+                    } else if needsSetup {
                         setupPanel.transition(.opacity)
                     }
                     tipPanel
                 }
                 .padding(16)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: model.isRunning)
+                .animation(.spring(response: 0.45, dampingFraction: 0.85), value: model.isRunning)
+                .animation(.easeInOut(duration: 0.25), value: needsSetup)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle(AppInfo.name)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Image("Logo")
-                        .resizable()
-                        .frame(width: 30, height: 30)
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .accessibilityHidden(true)
-                }
-            }
             .fullScreenCover(isPresented: $scanning) {
                 QRScannerView { code in
                     scanning = false
@@ -41,27 +34,40 @@ struct HomeView: View {
                 }
                 .environmentObject(model)
             }
+            .onChange(of: model.connectedAt) { _ in
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { showConnected = true }
+                Task {
+                    try? await Task.sleep(nanoseconds: 2_600_000_000)
+                    withAnimation(.easeOut(duration: 0.4)) { showConnected = false }
+                }
+            }
         }
     }
 
+    private var needsSetup: Bool { model.qr == nil || model.phoneIP.isEmpty }
+
     private var previewPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 StatusDot(color: model.statusColor, active: isBusy)
                 Text(model.statusText)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(3)
+                    .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.2), value: model.statusText)
                 Spacer()
-                if model.mode == .demo {
-                    Text("DEMO")
+                if model.state == .streaming {
+                    Text("LIVE")
                         .font(.caption2.weight(.heavy))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(accent, in: Capsule())
+                        .background(Color.red, in: Capsule())
                         .foregroundStyle(.white)
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
+            .animation(.spring(response: 0.35, dampingFraction: 0.7), value: model.state == .streaming)
+
             ZStack {
                 if model.state == .streaming {
                     DashPreviewView(renderer: model.preview)
@@ -77,11 +83,16 @@ struct HomeView: View {
                     }
                     if model.isRunning { ProgressView().tint(.white).scaleEffect(1.3) }
                 }
+                if showConnected {
+                    ConnectedBadge(text: model.t(.connectedBanner), color: accent)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
             }
             .aspectRatio(800.0 / 416.0, contentMode: .fit)
             .animation(.easeInOut(duration: 0.35), value: model.state == .streaming)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08)))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08)))
+
             TimelineView(.periodic(from: .now, by: 2)) { context in
                 if let hint = model.statusHint(now: context.date) {
                     Label(hint, systemImage: "info.circle")
@@ -91,17 +102,16 @@ struct HomeView: View {
                         .transition(.opacity)
                 }
             }
-            if model.state != .streaming && model.previewIsSample {
-                Text(model.t(.sampleValues)).font(.caption).foregroundStyle(.secondary)
-            }
             if !model.dash.name.isEmpty {
-                Text("\(model.dash.name) · \(model.dash.captureWidth)×\(model.dash.captureHeight)")
+                Label("\(model.dash.name) · \(model.dash.captureWidth)×\(model.dash.captureHeight)", systemImage: "display")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } else if model.state != .streaming && model.previewIsSample {
+                Text(model.t(.sampleValues)).font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var isBusy: Bool {
@@ -110,8 +120,6 @@ struct HomeView: View {
         default: return false
         }
     }
-
-    private var canConnect: Bool { model.qr != nil || !model.bikeHost.isEmpty }
 
     private var controls: some View {
         VStack(spacing: 10) {
@@ -123,13 +131,12 @@ struct HomeView: View {
                     Button { model.resetTrip() } label: { Label(model.t(.resetTrip), systemImage: "arrow.counterclockwise") }
                 }
                 .buttonStyle(TonalButtonStyle())
+            } else if model.qr == nil && model.bikeHost.isEmpty {
+                Button { scanning = true } label: { Label(model.t(.scanQR), systemImage: "qrcode.viewfinder") }
+                    .buttonStyle(FilledButtonStyle(color: accent))
             } else {
                 Button { model.startBike() } label: { Label(model.t(.connect), systemImage: "bolt.horizontal.fill") }
                     .buttonStyle(FilledButtonStyle(color: accent))
-                    .disabled(!canConnect)
-                    .opacity(canConnect ? 1 : 0.45)
-                Button { model.startDemo() } label: { Label(model.t(.demo), systemImage: "play.rectangle") }
-                    .buttonStyle(TonalButtonStyle())
             }
         }
     }
@@ -138,8 +145,7 @@ struct HomeView: View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             StatTile(icon: "speedometer", title: model.t(.speed), value: speedText)
             StatTile(icon: "map", title: model.t(.trip), value: tripText)
-            StatTile(icon: model.hardwareEncoder ? "cpu" : "moon.zzz", title: model.t(.encoder),
-                     value: model.hardwareEncoder ? model.t(.hardware) : model.t(.screenOff))
+            StatTile(icon: batteryIcon, title: model.t(.phone), value: batteryText)
             StatTile(icon: "waveform.path.ecg", title: model.t(.sending), value: "\(model.fps) fps · \(model.kbps) kbps")
         }
     }
@@ -156,6 +162,25 @@ struct HomeView: View {
         model.settings.unit == .mph
             ? String(format: "%.1f mi", model.snapshot.tripKm * 0.621371)
             : String(format: "%.1f km", model.snapshot.tripKm)
+    }
+
+    private var batteryText: String {
+        let b = model.snapshot.battery
+        guard b >= 0 else { return "—" }
+        let mode = model.hardwareEncoder ? "" : " · \(model.t(.screenOff))"
+        return "\(b)%\(model.snapshot.charging ? " ⚡" : "")\(mode)"
+    }
+
+    private var batteryIcon: String {
+        if model.snapshot.charging { return "battery.100.bolt" }
+        let b = model.snapshot.battery
+        switch b {
+        case ..<0: return "battery.0"
+        case ..<25: return "battery.25"
+        case ..<60: return "battery.50"
+        case ..<90: return "battery.75"
+        default: return "battery.100"
+        }
     }
 
     private var setupPanel: some View {
@@ -185,10 +210,12 @@ struct HomeView: View {
                     .frame(width: 28, height: 28)
                 if done {
                     Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                        .transition(.scale.combined(with: .opacity))
                 } else {
                     Text("\(n)").font(.caption.weight(.bold))
                 }
             }
+            .animation(.spring(response: 0.35, dampingFraction: 0.6), value: done)
             Text(title).font(.subheadline).lineLimit(2)
             Spacer()
             trailing().font(.subheadline.weight(.semibold))
@@ -213,6 +240,32 @@ struct HomeView: View {
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .buttonStyle(.plain)
+        }
+    }
+}
+
+struct ConnectedBadge: View {
+    let text: String
+    let color: Color
+    @State private var pop = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 44, weight: .bold))
+                .foregroundStyle(.white, color)
+                .scaleEffect(pop ? 1 : 0.4)
+                .rotationEffect(.degrees(pop ? 0 : -30))
+            Text(text)
+                .font(.headline)
+                .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .environment(\.colorScheme, .dark)
+        .onAppear {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { pop = true }
         }
     }
 }

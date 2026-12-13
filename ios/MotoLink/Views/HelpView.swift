@@ -17,6 +17,7 @@ struct HelpView: View {
         Topic(question: .q2, answer: .a2, icon: "qrcode.viewfinder", color: .blue),
         Topic(question: .q3, answer: .a3, icon: "waveform.path.ecg", color: .purple),
         Topic(question: .q4, answer: .a4, icon: "lock.iphone", color: .green),
+        Topic(question: .q9, answer: .a9, icon: "exclamationmark.triangle", color: .pink),
         Topic(question: .q5, answer: .a5, icon: "rectangle.on.rectangle", color: .teal),
         Topic(question: .q6, answer: .a6, icon: "calendar.badge.clock", color: .red),
         Topic(question: .q7, answer: .a7, icon: "battery.50", color: .yellow),

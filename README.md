@@ -26,11 +26,13 @@ ZScreen เป็นแอป iPhone สำหรับจอรถที่ใ�
 | | |
 |---|---|
 | 🏍️ **หน้าปัด** | ความเร็วจาก GPS นาฬิกา ทิศ ทริป ความเร็วสูงสุด แบต iPhone ล็อกจอแล้วภาพยังวิ่งต่อ |
-| 📱 **Mirror** | ส่งทั้งจอ iPhone ขึ้นรถ ใช้กับ Google Maps, Apple Maps, Waze ได้ ล็อกจอเมื่อไหร่ จะสลับเป็นหน้าปัดให้เอง |
+| 📱 **Mirror** | ส่งทั้งจอ iPhone ขึ้นรถ ใช้กับ Google Maps, Apple Maps, Waze ได้ สลับจากหน้าปัดไป Mirror บนการเชื่อมต่อเดิม จอรถไม่ค้าง ล็อกจอเมื่อไหร่จะกลับเป็นหน้าปัดเอง |
+| 🎬 **ต้อนรับ** | เชื่อมต่อปุ๊บ จอรถเล่นแอนิเมชันกวาดขีดความเร็วขึ้นสุดแล้วลง เหมือนเปิดกุญแจรถจริง |
+| 📊 **ขีดความเร็ว** | แถบขีดบอกความเร็วแบบไฟ LED ขีดท้ายเป็นสีเตือน พร้อมแบตมือถือและสถานะชาร์จ |
 | ⚡ **ลื่นและสด** | แอปทำภาพตอนจอรถขอพอดี ไม่มีภาพค้างคิว ความเร็วเป็น 0 ทันทีที่รถหยุด |
 | 🔌 **ต่อเอง** | สแกนครั้งเดียว ครั้งต่อไปแค่เปิดแอป มันหาจอรถและเชื่อมให้เอง หลุดก็ต่อกลับเอง |
-| 🎨 **ปรับได้ทุกอย่าง** | ชุดสีสำเร็จ หรือเลือกเองทีละส่วน 3 รูปแบบหน้าปัด 4 ฟอนต์ km/h หรือ mph เตือนความเร็วเกิน รูปพื้นหลัง |
-| 🌗 **แอป** | ธีมมืด สว่าง หรือตามระบบ ภาษาไทยและอังกฤษ มีโหมดสาธิตให้ลองโดยไม่ต้องมีรถ |
+| 🎨 **ปรับได้ทุกอย่าง** | 13 ชุดสี บันทึกธีมของตัวเองได้ 5 รูปแบบหน้าปัด (รวมเข็มวงโค้งและสปอร์ต) 5 ลายพื้นหลัง 4 ฟอนต์ km/h หรือ mph เตือนความเร็วเกิน รูปพื้นหลัง |
+| 🌗 **แอป** | ธีมมืด สว่าง หรือตามระบบ ภาษาไทยและอังกฤษ แอนิเมชันทั้งแอป |
 | 🔒 **ปลอดภัย** | ไม่ใช้อินเทอร์เน็ต ไม่มีบัญชี ไม่เก็บสถิติ รหัส Wi-Fi เก็บใน Keychain |
 
 ค่าภาพทั้งหมดตั้งไว้ให้ดีที่สุดแล้ว ไม่ต้องเข้าไปปรับเอง ถ้าอยากปรับจริงๆ อยู่ใน ตั้งค่า › ขั้นสูง
@@ -80,7 +82,7 @@ Get-AppxPackage -AllUsers *iTunes* | Remove-AppxPackage -AllUsers
 
 **ครั้งต่อไป**: ติดรถ แล้วเปิดแอป จบ
 
-**Mirror**: แท็บ Mirror › แตะปุ่มวงกลม › เลือก ZScreen › Start Broadcast แล้วหมุน iPhone เป็นแนวนอน
+**Mirror**: เชื่อมต่อในหน้าหลักให้ขึ้น LIVE ก่อน แล้วไปแท็บ Mirror › แตะปุ่มวงกลม › เลือก ZScreen › Start Broadcast แล้วหมุน iPhone เป็นแนวนอน ภาพจะสลับบนการเชื่อมต่อเดิม ไม่ต้องดับรถ
 
 > ภาพลื่นที่สุดตอนจอ iPhone เปิดอยู่ ถ้าจะเก็บแบต ให้กด **หรี่จอ** แทนการล็อกจอ
 > ตอนล็อกจอ iOS ไม่ให้ใช้ชิปเข้ารหัสวิดีโอ แอปจึงสลับไปใช้ตัวสำรอง ซึ่งภาพจะหนักกว่า
@@ -173,6 +175,8 @@ the Zontes 125X/150X.
 - Frames are rendered when the dash asks for one, so what reaches the bike is always the newest picture, with no queued frames.
 - The speed is filtered: GPS jitter at a standstill reads 0, and a lost fix drops to 0 after 2.5 s.
 - Streaming keeps going with the phone locked. When iOS takes the hardware encoder away, a small software H.264 encoder (I_PCM + P_Skip) takes over.
+- A welcome sweep plays on the bike when it connects, and an LED-style speed bar, phone battery and charging state sit on the dashboard.
+- Mirror rides on the link that is already open: the broadcast extension hands its H.264 to the app over loopback, so the dash never reconnects (no more frozen bike).
 - When a Mirror broadcast ends on lock, the bike switches to the dashboard.
 - Video settings come tuned. Overrides live in Settings › Advanced.
 

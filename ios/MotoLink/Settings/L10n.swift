@@ -3,20 +3,24 @@ import Foundation
 enum L: String {
     case tabHome, tabMirror, tabSettings
 
-    case connect, stop, demo, dim, resetTrip, tapToWake, previewHint, waitingFirstFrame
+    case connect, stop, dim, resetTrip, tapToWake, previewHint, waitingFirstFrame
     case setupTitle, scanQR, rescan, step2Title, step3Title, doIt, copyPassword, openWifi, refreshIP
+    case connectedBanner, phone, replayIntro
     case notOnWifi, speed, trip, encoder, sending, waitingGPS, hardware, screenOff
     case lockTipTitle, lockTipBody
 
-    case stIdle, stProbing, stProbingDemo, stWaiting, stHandshake, stStreaming, stStreamingDemo, stFailed
+    case stIdle, stProbing, stWaiting, stHandshake, stStreaming, stFailed
 
     case mirrorTitle, mirrorBody, mirrorPicture, fitFit, fitFill, flipRotation, mirrorRotateHint
+    case mirrorConnectFirst, mirrorOnLink
     case mirrorLimitTitle, mirrorLimitBody, mirrorFallback, mirrorFallbackHint, mirrorActive, mirrorInactive
 
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
+    case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
+    case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
-    case unit, clock24, fields, fieldClock, fieldHeading, fieldTrip, fieldMax, fieldBattery
+    case unit, clock24, fields, fieldClock, fieldHeading, fieldTrip, fieldMax, fieldBattery, fieldSpeedBar, welcomeAnim
     case speedAlert, speedAlertOff, background, choosePhoto, removePhoto, photoOpacity, safeArea, safeAreaHint
     case connection, bikeWifi, autoConnect, bikeIP, bikeIPPlaceholder, keepScreenOn
     case video, dashFps, dashKbps, mirrorFps, mirrorKbps, keyframe, forceSoftware, videoHint
@@ -34,9 +38,9 @@ enum L: String {
     case scanTitle, scanHint, scanBrightness, scanZoom, scanFromPhoto, scanPaste, scanPastePlaceholder
     case scanNoCamera, scanNoQRInPhoto, cancel, ok, lnDenied, sampleValues
 
-    case hintScanFirst, hintJoinWifi, hintProbingLong, hintWaitingLong, hintStreaming, hintDemo
+    case hintScanFirst, hintJoinWifi, hintProbingLong, hintWaitingLong, hintStreaming
     case helpTitle, helpLink, helpSubtitle, appFontNote, mirrorStep1, mirrorStep2, mirrorStep3
-    case q1, a1, q2, a2, q3, a3, q4, a4, q5, a5, q6, a6, q7, a7, q8, a8
+    case q1, a1, q2, a2, q3, a3, q4, a4, q5, a5, q6, a6, q7, a7, q8, a8, q9, a9
 
     func text(_ lang: AppSettings.Language) -> String {
         let pair = L.table[self] ?? (rawValue, rawValue)
@@ -53,12 +57,14 @@ enum L: String {
 
     private static let table: [L: (String, String)] = [
         .tabHome: ("หน้าหลัก", "Home"),
+        .connectedBanner: ("เชื่อมต่อจอรถแล้ว", "Connected to the bike"),
+        .phone: ("มือถือ", "Phone"),
+        .replayIntro: ("ดูแอนิเมชันต้อนรับ", "Play welcome animation"),
         .tabMirror: ("Mirror", "Mirror"),
         .tabSettings: ("ตั้งค่า", "Settings"),
 
         .connect: ("เชื่อมต่อจอรถ", "Connect to bike"),
         .stop: ("หยุด", "Stop"),
-        .demo: ("โหมดสาธิต (ไม่ต้องมีรถ)", "Demo mode (no bike needed)"),
         .dim: ("หรี่จอ", "Dim screen"),
         .resetTrip: ("รีเซ็ตทริป", "Reset trip"),
         .tapToWake: ("แตะเพื่อเปิดจอ", "Tap to wake"),
@@ -68,8 +74,8 @@ enum L: String {
         .scanQR: ("สแกน QR บนจอรถ", "Scan the QR on the bike"),
         .rescan: ("สแกนใหม่", "Rescan"),
         .step2Title: ("ต่อ Wi-Fi รถ", "Join the bike's Wi-Fi"),
-        .step3Title: ("กด เชื่อมต่อจอรถ", "Tap Connect to bike"),
-        .doIt: ("ทำ", "Do"),
+        .step3Title: ("เชื่อมต่อ (แอปทำให้เอง)", "Tap Connect to bike"),
+        .doIt: ("ตัวเลือก", "Do"),
         .copyPassword: ("คัดลอกรหัส Wi-Fi", "Copy Wi-Fi password"),
         .openWifi: ("เปิดหน้า Wi-Fi", "Open Wi-Fi settings"),
         .refreshIP: ("อัปเดต IP", "Refresh IP"),
@@ -80,18 +86,16 @@ enum L: String {
         .sending: ("ส่งภาพ", "Sending"),
         .waitingGPS: ("รอ GPS", "Waiting for GPS"),
         .hardware: ("Hardware", "Hardware"),
-        .screenOff: ("จอดับ (CPU)", "Screen off (CPU)"),
+        .screenOff: ("โหมดจอดับ", "Screen off (CPU)"),
         .lockTipTitle: ("ล็อกจอ iPhone ได้", "You can lock your iPhone"),
-        .lockTipBody: ("ระหว่างเชื่อมต่อ ล็อกจอได้เลย แอปจะสลับไปใช้ encoder แบบประหยัดแล้วส่งหน้าปัดต่อ แถบสีน้ำเงินด้านบนคือ GPS ที่ทำให้แอปทำงานต่อได้",
+        .lockTipBody: ("ล็อกจอได้เลยระหว่างเชื่อมต่อ หน้าปัดจะส่งต่อเอง แถบสีน้ำเงินด้านบนคือ GPS ที่ช่วยให้แอปทำงานอยู่เบื้องหลัง",
                        "Lock the phone while connected. The app switches to a low-power encoder and keeps the dashboard going. The blue indicator is the GPS keeping the app awake."),
 
         .stIdle: ("ยังไม่เชื่อมต่อ", "Not connected"),
         .stProbing: ("กำลังหาจอรถ…", "Looking for the bike…"),
-        .stProbingDemo: ("กำลังเปิดจอจำลอง…", "Starting the demo screen…"),
-        .stWaiting: ("จอตอบแล้ว รอจอเชื่อมกลับ…", "Bike answered, waiting for it to connect back…"),
-        .stHandshake: ("กำลังจับมือกับจอ…", "Handshaking…"),
+        .stWaiting: ("จอรถตอบแล้ว รอจอเชื่อมต่อกลับ…", "Bike answered, waiting for it to connect back…"),
+        .stHandshake: ("กำลังยืนยันตัวตนกับจอ…", "Handshaking…"),
         .stStreaming: ("กำลังส่งภาพขึ้นจอรถ", "Streaming to the bike"),
-        .stStreamingDemo: ("โหมดสาธิต: ส่งภาพอยู่", "Demo: streaming"),
         .stFailed: ("ผิดพลาด", "Error"),
 
         .mirrorTitle: ("ส่งทั้งหน้าจอ iPhone ขึ้นจอรถ", "Show your whole iPhone screen on the bike"),
@@ -133,7 +137,7 @@ enum L: String {
         .font: ("ฟอนต์", "Font"),
         .fontStandard: ("มาตรฐาน", "Standard"),
         .fontRounded: ("มน", "Rounded"),
-        .fontMono: ("ตัวเลขเท่ากัน", "Monospaced"),
+        .fontMono: ("โมโน", "Monospaced"),
         .fontCondensed: ("แคบ", "Condensed"),
         .unit: ("หน่วยความเร็ว", "Speed unit"),
         .clock24: ("นาฬิกา 24 ชั่วโมง", "24-hour clock"),
@@ -143,6 +147,21 @@ enum L: String {
         .fieldTrip: ("ระยะทริป", "Trip distance"),
         .fieldMax: ("ความเร็วสูงสุด", "Top speed"),
         .fieldBattery: ("แบต iPhone", "iPhone battery"),
+        .fieldSpeedBar: ("ขีดบอกความเร็ว", "Speed bar"),
+        .layoutArc: ("เข็มวงโค้ง", "Arc gauge"),
+        .layoutSport: ("สปอร์ต", "Sport"),
+        .bgStyle: ("ลายพื้นหลัง", "Background style"),
+        .bgSolid: ("สีเรียบ", "Solid"),
+        .bgGradient: ("ไล่สี", "Gradient"),
+        .bgGlow: ("แสงเรือง", "Glow"),
+        .bgCarbon: ("ลายคาร์บอน", "Carbon"),
+        .bgGrid: ("ตาราง", "Grid"),
+        .myThemes: ("ธีมของฉัน", "My themes"),
+        .myThemesHint: ("ปรับสีด้านล่างให้ถูกใจแล้วกดบันทึก กดค้างที่ธีมเพื่อลบ", "Tune the colours below, then save. Long-press a theme to delete it."),
+        .saveTheme: ("บันทึกสีตอนนี้เป็นธีมของฉัน", "Save current colours as my theme"),
+        .deleteTheme: ("ลบธีมนี้", "Delete theme"),
+        .myThemeName: ("ธีมของฉัน", "My theme"),
+        .welcomeAnim: ("แอนิเมชันต้อนรับตอนเชื่อมต่อ", "Welcome animation on connect"),
         .speedAlert: ("เตือนความเร็วเกิน", "Speed alert"),
         .speedAlertOff: ("ปิด", "Off"),
         .background: ("รูปพื้นหลัง", "Background photo"),
@@ -197,7 +216,7 @@ enum L: String {
         .obF1: ("หน้าปัด: ความเร็ว นาฬิกา ทิศ ทริป", "Dashboard: speed, clock, heading, trip"),
         .obF2: ("ล็อกจอ iPhone ได้ ภาพยังส่งต่อ", "Lock the iPhone, the dashboard keeps going"),
         .obF3: ("Mirror: เอา Google Maps หรือ Waze ขึ้นจอรถ", "Mirror: Google Maps or Waze on the bike"),
-        .obF4: ("ปรับสี ฟอนต์ รูปพื้นหลังได้ทั้งหมด", "Colours, fonts and background are all yours"),
+        .obF4: ("ธีม หน้าปัด และพื้นหลัง ปรับได้ตามใจ", "Themes, gauges and backgrounds, all yours"),
         .obStart: ("เริ่มตั้งค่า", "Get started"),
         .obPermTitle: ("สิทธิ์ที่ต้องใช้", "Permissions"),
         .obPermBody: ("กด อนุญาตทั้งหมด แล้วเลือกอนุญาตทุกกล่องที่ iOS ถาม", "Tap Allow all, then allow each prompt iOS shows."),
@@ -233,16 +252,16 @@ enum L: String {
                     "iOS is blocking the local network. Turn on Settings > ZScreen > Local Network and try again."),
         .sampleValues: ("ตัวอย่าง (ค่าจำลอง)", "Preview (sample values)"),
         .hintScanFirst: ("เริ่มจากเปิดเมนูฉายจอบนรถ แล้วกดสแกน QR ด้านล่าง", "Open screen projection on the bike, then scan its QR below."),
-        .hintJoinWifi: ("iPhone ยังไม่ได้ต่อ Wi-Fi ของรถ กด ทำ > คัดลอกรหัส แล้วไปต่อใน ตั้งค่า > Wi-Fi",
+        .hintJoinWifi: ("iPhone ยังไม่ได้ต่อ Wi-Fi ของรถ กด ตัวเลือก > คัดลอกรหัส แล้วไปต่อใน ตั้งค่า > Wi-Fi",
                         "The iPhone isn't on the bike's Wi-Fi yet. Tap Do > Copy password, then join it in Settings > Wi-Fi."),
         .hintProbingLong: ("ยังไม่เจอจอ เช็กว่า iPhone ต่อ Wi-Fi รถอยู่ และจอรถเปิดหน้า QR หรือฉายจอค้างไว้",
                            "No bike yet. Check the iPhone is on the bike's Wi-Fi and the dash is showing its QR / projection screen."),
         .hintWaitingLong: ("จอรถตอบแล้วแต่ไม่เชื่อมกลับ ลองออกแล้วเข้าเมนูฉายจอบนรถใหม่ หรือเช็กสิทธิ์เครือข่ายเฉพาะที่",
                            "The bike answered but didn't connect back. Leave and reopen projection on the bike, or check Local Network access."),
         .hintStreaming: ("ล็อกจอ iPhone ได้เลย หน้าปัดจะส่งต่อเอง", "You can lock the iPhone now. The dashboard keeps going."),
-        .hintDemo: ("นี่คือจอจำลองในเครื่อง ลองไปปรับหน้าตาใน ตั้งค่า > หน้าปัดบนจอรถ แล้วกลับมาดูได้",
-                    "This is a pretend bike inside the phone. Change the look in Settings > Bike dashboard and come back."),
-        .mirrorStep1: ("ต่อ Wi-Fi รถ และเปิดเมนูฉายจอบนรถไว้", "Join the bike's Wi-Fi and open projection on the bike."),
+        .mirrorStep1: ("กดเชื่อมต่อจอรถในหน้าหลักก่อน รอให้ขึ้น LIVE", "Connect to the bike on the Home tab first and wait for LIVE."),
+        .mirrorConnectFirst: ("ยังไม่ได้เชื่อมต่อจอรถ เชื่อมต่อในหน้าหลักก่อนจะลื่นและไม่ค้าง", "Not connected yet. Connect on the Home tab first for a smooth, freeze-free switch."),
+        .mirrorOnLink: ("Mirror กำลังส่งผ่านการเชื่อมต่อเดิม", "Mirror is running over the open bike link"),
         .mirrorStep2: ("แตะปุ่มวงกลมด้านล่าง เลือก ZScreen แล้วกด Start Broadcast", "Tap the round button below, pick ZScreen, then Start Broadcast."),
         .mirrorStep3: ("เปิด Google Maps หรือ Waze แล้วหมุน iPhone เป็นแนวนอน", "Open Google Maps or Waze and turn the iPhone sideways."),
         .helpTitle: ("คู่มือและแก้ปัญหา", "Guide & troubleshooting"),
@@ -250,8 +269,8 @@ enum L: String {
         .helpSubtitle: ("ปัญหาที่เจอบ่อยและวิธีแก้แบบสั้นๆ", "Common problems and quick fixes"),
         .appFontNote: ("ฟอนต์ที่เลือกใช้ทั้งในแอปและบนจอรถ", "The font is used in the app and on the bike"),
         .q1: ("หาจอรถไม่เจอ", "The app can't find the bike"),
-        .a1: ("1) จอรถต้องเปิดเมนูฉายจอ (หน้าที่มี QR) ค้างไว้ 2) iPhone ต้องต่อ Wi-Fi ของรถ ไม่ใช่เน็ตบ้าน 3) เปิด ตั้งค่า > ZScreen > เครือข่ายเฉพาะที่ 4) ถ้ายังไม่ได้ ใส่ IP จอรถเองใน ตั้งค่า > การเชื่อมต่อ (มักเป็น 192.168.x.1)",
-              "1) Keep the bike's projection screen (the one with the QR) open. 2) The iPhone must be on the bike's Wi-Fi, not your home Wi-Fi. 3) Turn on Settings > ZScreen > Local Network. 4) Still nothing: enter the bike's IP in Settings > Connection (usually 192.168.x.1)."),
+        .a1: ("1) จอรถต้องเปิดเมนูฉายจอ (หน้าที่มี QR) ค้างไว้ 2) iPhone ต้องต่อ Wi-Fi ของรถ ไม่ใช่เน็ตบ้าน 3) เปิด ตั้งค่า > ZScreen > เครือข่ายเฉพาะที่ 4) ถ้ายังไม่ได้ ใส่ IP จอรถเองใน ตั้งค่า > ขั้นสูง (มักเป็น 192.168.x.1)",
+              "1) Keep the bike's projection screen (the one with the QR) open. 2) The iPhone must be on the bike's Wi-Fi, not your home Wi-Fi. 3) Turn on Settings > ZScreen > Local Network. 4) Still nothing: enter the bike's IP in Settings > Advanced (usually 192.168.x.1)."),
         .q2: ("สแกน QR ไม่ติด", "The QR won't scan"),
         .a2: ("จอรถสว่างจนกล้องเห็นเป็นสีขาว เลื่อน แสงกล้อง ลง ถอยออกแล้วซูมเข้า แตะที่ QR เพื่อโฟกัส หรือถ่ายรูปจอแล้วใช้ปุ่ม จากรูป",
               "The dash is bright enough to wash out the camera. Lower Camera brightness, step back and zoom in, tap the QR to focus, or take a photo and use From photo."),
@@ -270,6 +289,9 @@ enum L: String {
         .q7: ("แบตหมดเร็ว", "Battery drains fast"),
         .a7: ("ล็อกจอหรือกด หรี่จอ ระหว่างขี่ และเสียบชาร์จจาก USB ของรถถ้ามี จอ iPhone กับ GPS คือส่วนที่กินแบตมากที่สุด",
               "Lock or dim the phone while riding, and charge from the bike's USB if it has one. The iPhone screen and GPS use the most power."),
+        .q9: ("กด Mirror แล้วจอรถค้าง", "The bike freezes when I start Mirror"),
+        .a9: ("เชื่อมต่อจอรถในหน้าหลักให้ขึ้น LIVE ก่อน แล้วค่อยเริ่ม Mirror ภาพจะสลับไปบนการเชื่อมต่อเดิมทันที ไม่ต้องตัดแล้วต่อใหม่ จอรถจึงไม่ค้าง ถ้ายังค้างจากเวอร์ชันเก่า ให้ดับรถหนึ่งครั้งแล้วลองใหม่",
+              "Connect on the Home tab until it shows LIVE, then start Mirror. The picture switches over the same link without reconnecting, so the bike doesn't freeze. If it's still stuck from an older version, turn the bike off once and try again."),
         .q8: ("ข้อมูลปลอดภัยไหม", "Is my data safe?"),
         .a8: ("แอปไม่ต่ออินเทอร์เน็ต ไม่มีบัญชีหรือการเก็บสถิติ รับการเชื่อมต่อจากจอรถตัวที่ตอบแอปเท่านั้น ข้อมูลทั้งหมดอยู่ในเครื่อง ลบแอปแล้วหายหมด",
               "The app never uses the Internet: no accounts, no analytics. It only accepts the bike that answered it. Everything stays on the phone and is gone when you delete the app."),

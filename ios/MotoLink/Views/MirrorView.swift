@@ -22,6 +22,11 @@ struct MirrorView: View {
 
     private var accent: Color { Color(hex: model.settings.appAccentHex) }
 
+    private var mirrorStatus: String {
+        if model.mirrorOnBikeLink { return model.t(.mirrorOnLink) }
+        return model.screenCaptured ? model.t(.mirrorActive) : model.t(.mirrorInactive)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -39,10 +44,15 @@ struct MirrorView: View {
                             Spacer()
                         }
                         .padding(.vertical, 6)
-                        Label(model.screenCaptured ? model.t(.mirrorActive) : model.t(.mirrorInactive),
-                              systemImage: model.screenCaptured ? "dot.radiowaves.left.and.right" : "pause.circle")
+                        Label(mirrorStatus, systemImage: model.screenCaptured ? "dot.radiowaves.left.and.right" : "pause.circle")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(model.screenCaptured ? Color.green : Color.secondary)
+                            .animation(.easeInOut(duration: 0.2), value: mirrorStatus)
+                        if model.state != .streaming && !model.screenCaptured {
+                            Label(model.t(.mirrorConnectFirst), systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
                     }
                     Panel {
                         Text(model.t(.mirrorPicture)).font(.headline)

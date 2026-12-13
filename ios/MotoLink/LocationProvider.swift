@@ -37,9 +37,11 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             manager.showsBackgroundLocationIndicator = true
         }
         manager.startUpdatingLocation()
-        NotificationCenter.default.removeObserver(self, name: UIDevice.batteryLevelDidChangeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(batteryChanged),
-                                               name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        center.removeObserver(self, name: UIDevice.batteryStateDidChangeNotification, object: nil)
+        center.addObserver(self, selector: #selector(batteryChanged), name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        center.addObserver(self, selector: #selector(batteryChanged), name: UIDevice.batteryStateDidChangeNotification, object: nil)
         batteryChanged()
         startStaleTimer()
     }
@@ -48,6 +50,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         NotificationCenter.default.removeObserver(self, name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: UIDevice.batteryStateDidChangeNotification, object: nil)
         staleTimer?.invalidate()
         staleTimer = nil
     }
@@ -72,6 +75,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     @objc private func batteryChanged() {
         let level = UIDevice.current.batteryLevel
         snapshot.battery = level < 0 ? -1 : Int((level * 100).rounded())
+        let state = UIDevice.current.batteryState
+        snapshot.charging = state == .charging || state == .full
         onUpdate?(snapshot)
     }
 

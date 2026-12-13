@@ -87,6 +87,9 @@ public final class EasyConnSession {
 
     private var frames = [Data]() { didSet { backlog.set(frames.count) } }
     private let backlog = AtomicCount()
+    private let relayActive = AtomicCount()
+    private var lastRelayKeyRequest = Date.distantPast
+    public var onRelayKeyFrameNeeded: (() -> Void)?
     private var sentFrames = 0
     private var awaitingKey = false
     private var lastNetworkLine = ""
@@ -281,14 +284,25 @@ public final class EasyConnSession {
 
     private enum Role { case pxc, media }
 
-    private func listen(port: UInt16, role: Role) throws {
+    private func listen(port: UInt16, role: Role, attempt: Int = 1) throws {
         let l = try NWListener(using: params(), on: NWEndpoint.Port(rawValue: port)!)
         l.newConnectionHandler = { [weak self] conn in self?.q.async { self?.accept(conn, port: port, role: role) } }
-        l.stateUpdateHandler = { [weak self] st in
+        l.stateUpdateHandler = { [weak self, weak l] st in
             guard case .failed(let e) = st else { return }
             self?.q.async {
-                self?.log("[:\(port)] listener failed: \(e)")
-                self?.setState(.failed("Port \(port) is busy. Stop Mirror or other sessions and try again."))
+                guard let self, self.running else { return }
+                l?.cancel()
+                if let l { self.listeners.removeAll { $0 === l } }
+                if attempt < 12 {
+                    if attempt == 1 { self.log("[:\(port)] busy, retrying: \(e)") }
+                    self.q.asyncAfter(deadline: .now() + 0.5) {
+                        guard self.running else { return }
+                        try? self.listen(port: port, role: role, attempt: attempt + 1)
+                    }
+                } else {
+                    self.log("[:\(port)] listener failed: \(e)")
+                    self.setState(.failed("Port \(port) is busy. Stop Mirror or other sessions and try again."))
+                }
             }
         }
         l.start(queue: q)
@@ -357,7 +371,7 @@ public final class EasyConnSession {
         if case .failed = state { return }
         frames.removeAll()
         sentFrames = 0
-        awaitingKey = false
+        awaitingKey = relayActive.value == 1
         encodeQ.async { self.stopVideoLocked() }
         if cfg.autoReconnect {
             log("[NET] link dropped — inviting the dash back in 2 s")
@@ -527,7 +541,10 @@ public final class EasyConnSession {
 
     private func enqueue(_ au: Data, key: Bool) {
         if awaitingKey {
-            guard key else { return }
+            guard key else {
+                askRelayForKeyFrame()
+                return
+            }
             awaitingKey = false
         }
         if let waiting = peers.values.first(where: { $0.waitingForFrame }) {
@@ -537,7 +554,7 @@ public final class EasyConnSession {
         }
         if frames.count >= 4 {
             frames.removeAll()
-            encodeQ.async { self.encoder?.requestKeyFrame() }
+            if relayActive.value == 1 { askRelayForKeyFrame(force: true) } else { encodeQ.async { self.encoder?.requestKeyFrame() } }
             guard key else { awaitingKey = true; return }
         }
         frames.append(au)
@@ -640,8 +657,44 @@ public final class EasyConnSession {
         }
     }
 
+    public func setRelay(_ on: Bool) {
+        q.async {
+            guard (self.relayActive.value == 1) != on else { return }
+            self.relayActive.set(on ? 1 : 0)
+            self.frames.removeAll()
+            self.awaitingKey = true
+            self.log(on ? "mirror is using this bike link" : "mirror ended, back to the dashboard")
+            if !on {
+                self.encodeQ.async {
+                    self.lastBuffer = nil
+                    self.encoder?.requestKeyFrame()
+                    self.tickLocked()
+                }
+            }
+        }
+    }
+
+    public func pushEncoded(_ au: Data, key: Bool) {
+        q.async {
+            guard self.relayActive.value == 1 else { return }
+            self.enqueue(au, key: key)
+        }
+    }
+
+    public func videoSize() -> (width: Int, height: Int)? {
+        encodeQ.sync { negW > 0 && negH > 0 ? (negW, negH) : nil }
+    }
+
+    private func askRelayForKeyFrame(force: Bool = false) {
+        guard relayActive.value == 1 else { return }
+        let now = Date()
+        guard force || now.timeIntervalSince(lastRelayKeyRequest) > 0.5 else { return }
+        lastRelayKeyRequest = now
+        onRelayKeyFrameNeeded?()
+    }
+
     private func tickLocked() {
-        guard timer != nil, backlog.value == 0 else { return }
+        guard timer != nil, backlog.value == 0, relayActive.value == 0 else { return }
         let now = Date()
         let gap = now.timeIntervalSince(lastEncodeAt)
         let minGap = 0.9 / Double(max(cfg.fps, 1))

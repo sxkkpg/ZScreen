@@ -5,7 +5,8 @@ struct AppSettings: Codable, Equatable {
     enum Appearance: String, Codable, CaseIterable { case system, dark, light }
     enum Language: String, Codable, CaseIterable { case system, th, en }
     enum SpeedUnit: String, Codable, CaseIterable { case kmh, mph }
-    enum DashLayout: String, Codable, CaseIterable { case classic, bigSpeed, minimal }
+    enum DashLayout: String, Codable, CaseIterable { case classic, bigSpeed, minimal, arc, sport }
+    enum BackgroundStyle: String, Codable, CaseIterable { case solid, gradient, glow, carbon, grid }
     enum FontStyle: String, Codable, CaseIterable { case standard, rounded, mono, condensed }
 
     var appearance: Appearance = .system
@@ -13,7 +14,9 @@ struct AppSettings: Codable, Equatable {
     var appAccentHex = "#F7931E"
 
     var theme = DashTheme.presets[0]
-    var layout: DashLayout = .classic
+    var layout: DashLayout = .arc
+    var backgroundStyle: BackgroundStyle = .glow
+    var customThemes: [DashTheme] = []
     var fontStyle: FontStyle = .rounded
     var unit: SpeedUnit = .kmh
     var clock24h = true
@@ -23,6 +26,8 @@ struct AppSettings: Codable, Equatable {
     var showMax = true
     var showBattery = true
     var speedAlert = 0
+    var showSpeedBar = true
+    var showIntro = true
     var backgroundOpacity = 0.35
     var hasBackgroundImage = false
     var safeBottom = 0.14
@@ -41,6 +46,8 @@ struct AppSettings: Codable, Equatable {
         appAccentHex = (try? c.decode(String.self, forKey: .appAccentHex)) ?? d.appAccentHex
         theme = (try? c.decode(DashTheme.self, forKey: .theme)) ?? d.theme
         layout = (try? c.decode(DashLayout.self, forKey: .layout)) ?? d.layout
+        backgroundStyle = (try? c.decode(BackgroundStyle.self, forKey: .backgroundStyle)) ?? d.backgroundStyle
+        customThemes = (try? c.decode([DashTheme].self, forKey: .customThemes)) ?? d.customThemes
         fontStyle = (try? c.decode(FontStyle.self, forKey: .fontStyle)) ?? d.fontStyle
         unit = (try? c.decode(SpeedUnit.self, forKey: .unit)) ?? d.unit
         clock24h = (try? c.decode(Bool.self, forKey: .clock24h)) ?? d.clock24h
@@ -50,6 +57,8 @@ struct AppSettings: Codable, Equatable {
         showMax = (try? c.decode(Bool.self, forKey: .showMax)) ?? d.showMax
         showBattery = (try? c.decode(Bool.self, forKey: .showBattery)) ?? d.showBattery
         speedAlert = (try? c.decode(Int.self, forKey: .speedAlert)) ?? d.speedAlert
+        showSpeedBar = (try? c.decode(Bool.self, forKey: .showSpeedBar)) ?? d.showSpeedBar
+        showIntro = (try? c.decode(Bool.self, forKey: .showIntro)) ?? d.showIntro
         backgroundOpacity = (try? c.decode(Double.self, forKey: .backgroundOpacity)) ?? d.backgroundOpacity
         hasBackgroundImage = (try? c.decode(Bool.self, forKey: .hasBackgroundImage)) ?? d.hasBackgroundImage
         safeBottom = (try? c.decode(Double.self, forKey: .safeBottom)) ?? d.safeBottom
@@ -84,6 +93,9 @@ struct DashTheme: Codable, Equatable, Identifiable {
     var secondary: String
     var accent: String
     var alert: String
+    var name: String?
+
+    var title: String { name ?? id.capitalized }
 
     static let presets: [DashTheme] = [
         DashTheme(id: "amber", background: "#0A0C0F", text: "#FFFFFF", secondary: "#9AA1AC", accent: "#F7931E", alert: "#FF4D3D"),
@@ -91,6 +103,13 @@ struct DashTheme: Codable, Equatable, Identifiable {
         DashTheme(id: "lime", background: "#0B0F08", text: "#F4FFE8", secondary: "#97A58A", accent: "#A6E22E", alert: "#FF5544"),
         DashTheme(id: "racing", background: "#100607", text: "#FFFFFF", secondary: "#B39A9C", accent: "#FF2D3B", alert: "#FFD400"),
         DashTheme(id: "mono", background: "#000000", text: "#FFFFFF", secondary: "#8C8C8C", accent: "#FFFFFF", alert: "#FF453A"),
+        DashTheme(id: "neon", background: "#05060F", text: "#EFFFFF", secondary: "#7F8FB0", accent: "#00E5FF", alert: "#FF2BD6"),
+        DashTheme(id: "carbon", background: "#121315", text: "#F5F5F5", secondary: "#8A8F98", accent: "#E10600", alert: "#FFC300"),
+        DashTheme(id: "gold", background: "#0D0B07", text: "#FFF8E7", secondary: "#A89C80", accent: "#FFC83D", alert: "#FF4D3D"),
+        DashTheme(id: "sunset", background: "#140A12", text: "#FFF1EA", secondary: "#B99AA6", accent: "#FF7A45", alert: "#FF2E63"),
+        DashTheme(id: "emerald", background: "#03100A", text: "#EAFFF3", secondary: "#86A898", accent: "#2EE88A", alert: "#FF4F4F"),
+        DashTheme(id: "arctic", background: "#04101A", text: "#F4FBFF", secondary: "#8BA3B8", accent: "#7FD4FF", alert: "#FF6A3D"),
+        DashTheme(id: "violet", background: "#0B0714", text: "#F6F0FF", secondary: "#9D90B5", accent: "#A66BFF", alert: "#FF4FA3"),
         DashTheme(id: "day", background: "#F3F4F6", text: "#0B0D10", secondary: "#5B6270", accent: "#D9480F", alert: "#D7263D"),
     ]
 }

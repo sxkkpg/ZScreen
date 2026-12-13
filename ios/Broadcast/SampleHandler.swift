@@ -5,11 +5,21 @@ import ImageIO
 import EasyConnKit
 
 final class SampleHandler: RPBroadcastSampleHandler {
+    private enum Route { case deciding, relay, standalone }
+
+    private let lock = NSLock()
+    private var route = Route.deciding
     private var session: EasyConnSession?
+    private var relay: MirrorRelayClient?
+    private var encoder: H264Encoder?
     private var scaler: PixelScaler?
-    private let scalerLock = NSLock()
     private var flip = false
     private var fit: PixelScaler.Fit = .fit
+
+    private let encodeQ = DispatchQueue(label: "zscreen.mirror.encode")
+    private var keepAlive: DispatchSourceTimer?
+    private var lastScaled: CVPixelBuffer?
+    private var lastEncodeAt: CFTimeInterval = 0
 
     private var minFrameInterval: CFTimeInterval = 1.0 / 15
     private var lastFrameAt: CFTimeInterval = 0
@@ -17,34 +27,110 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         flip = SharedSettings.flipRotation
         fit = SharedSettings.fit
-        let cfg = SharedSettings.sessionConfig(fps: SharedSettings.mirrorFps, kbps: SharedSettings.mirrorKbps)
-        minFrameInterval = 0.95 / Double(max(cfg.fps, 1))
+        minFrameInterval = 0.95 / Double(max(SharedSettings.mirrorFps, 1))
         lastFrameAt = 0
         if let url = SharedSettings.logURL { try? FileManager.default.removeItem(at: url) }
+
+        let client = MirrorRelayClient()
+        relay = client
+        client.connect { [weak self] cfg in
+            guard let self else { return }
+            if let cfg {
+                self.startRelay(client, cfg)
+            } else {
+                client.close()
+                self.startStandalone()
+            }
+        }
+    }
+
+    private func startRelay(_ client: MirrorRelayClient, _ cfg: RelayConfig) {
+        do {
+            let enc = try H264Encoder(width: cfg.width, height: cfg.height, fps: cfg.fps,
+                                      bitrate: cfg.bitrate, keyIntervalSec: cfg.keyIntervalSec)
+            enc.onAccessUnit = { [weak client] au, key in client?.send(au, key: key) }
+            client.onKeyFrameRequest = { [weak self] in self?.encodeQ.async { self?.encoder?.requestKeyFrame() } }
+            client.onClosed = { [weak self] in
+                self?.finishBroadcastWithError(NSError(domain: "ZScreen", code: 2, userInfo: [
+                    NSLocalizedDescriptionKey: "ZScreen หยุดเชื่อมต่อกับจอรถแล้ว",
+                ]))
+            }
+            let sc = PixelScaler(width: cfg.width, height: cfg.height, fit: fit)
+            encodeQ.sync { encoder = enc }
+            lock.lock()
+            scaler = sc
+            route = .relay
+            lock.unlock()
+            minFrameInterval = 0.95 / Double(max(cfg.fps, 1))
+            startKeepAlive()
+            SharedSettings.appendBroadcastLog("mirror joined the app's bike link \(cfg.width)x\(cfg.height)@\(cfg.fps)")
+        } catch {
+            SharedSettings.appendBroadcastLog("relay encoder failed: \(error)")
+            client.close()
+            startStandalone()
+        }
+    }
+
+    private func startStandalone() {
+        let cfg = SharedSettings.sessionConfig(fps: SharedSettings.mirrorFps, kbps: SharedSettings.mirrorKbps)
         do {
             let s = try EasyConnSession(externalFramesWith: cfg)
             s.onLog = { SharedSettings.appendBroadcastLog($0) }
             s.onState = { st in SharedSettings.appendBroadcastLog("state: \(st)") }
             s.onCaptureSize = { [weak self] w, h in
                 guard let self else { return }
-                self.scalerLock.lock()
-                self.scaler = PixelScaler(width: w, height: h, fit: self.fit)
-                self.scalerLock.unlock()
+                let sc = PixelScaler(width: w, height: h, fit: self.fit)
+                self.lock.lock(); self.scaler = sc; self.lock.unlock()
             }
-            session = s
             try s.start()
-            SharedSettings.appendBroadcastLog("mirror started \(cfg.fps) fps \(cfg.bitrate / 1000) kbps fit=\(fit.rawValue)")
+            lock.lock()
+            session = s
+            route = .standalone
+            lock.unlock()
+            SharedSettings.appendBroadcastLog("mirror started on its own \(cfg.fps) fps \(cfg.bitrate / 1000) kbps")
         } catch {
             finishBroadcastWithError(NSError(domain: "ZScreen", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "เริ่มการเชื่อมต่อไม่ได้: \(error.localizedDescription) — ปิดหน้า Dashboard ในแอปก่อนแล้วลองใหม่",
+                NSLocalizedDescriptionKey: "เชื่อมต่อจอรถไม่ได้ ลองเปิดแอป ZScreen แล้วกดเชื่อมต่อก่อน จากนั้นค่อยเริ่ม Mirror",
             ]))
         }
     }
 
+    private func startKeepAlive() {
+        let t = DispatchSource.makeTimerSource(queue: encodeQ)
+        t.schedule(deadline: .now() + 0.25, repeating: 0.25, leeway: .milliseconds(50))
+        t.setEventHandler { [weak self] in
+            guard let self, let pb = self.lastScaled, CACurrentMediaTime() - self.lastEncodeAt >= 0.25 else { return }
+            self.encode(pb)
+        }
+        t.resume()
+        keepAlive = t
+    }
+
+    private func encode(_ pb: CVPixelBuffer) {
+        guard let enc = encoder else { return }
+        let now = CACurrentMediaTime()
+        lastEncodeAt = now
+        _ = enc.encode(pb, pts: CMTime(seconds: now, preferredTimescale: 600))
+    }
+
     override func broadcastFinished() {
-        session?.stop()
+        lock.lock()
+        let s = session, r = relay
         session = nil
-        scalerLock.lock(); scaler = nil; scalerLock.unlock()
+        relay = nil
+        scaler = nil
+        route = .deciding
+        lock.unlock()
+        r?.onClosed = nil
+        r?.close()
+        s?.stop()
+        encodeQ.sync {
+            keepAlive?.cancel()
+            keepAlive = nil
+            encoder?.invalidate()
+            encoder = nil
+            lastScaled = nil
+        }
         SharedSettings.appendBroadcastLog("mirror stopped")
     }
 
@@ -52,18 +138,25 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastResumed() {}
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
-        guard sampleBufferType == .video, let session else { return }
+        guard sampleBufferType == .video else { return }
         let now = CACurrentMediaTime()
-        guard now - lastFrameAt >= minFrameInterval,
-              let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        scalerLock.lock()
-        let scaler = self.scaler
-        scalerLock.unlock()
-        guard let scaler else { return }
-        let out = autoreleasepool { scaler.scale(pb, rotate: rotation(for: sampleBuffer)) }
-        if let out {
-            lastFrameAt = now
-            session.pushFrame(out)
+        guard now - lastFrameAt >= minFrameInterval, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        lock.lock()
+        let route = self.route, scaler = self.scaler, session = self.session
+        lock.unlock()
+        guard route != .deciding, let scaler else { return }
+        guard let out = autoreleasepool(invoking: { scaler.scale(pb, rotate: rotation(for: sampleBuffer)) }) else { return }
+        lastFrameAt = now
+        switch route {
+        case .relay:
+            encodeQ.async {
+                self.lastScaled = out
+                self.encode(out)
+            }
+        case .standalone:
+            session?.pushFrame(out)
+        case .deciding:
+            break
         }
     }
 
