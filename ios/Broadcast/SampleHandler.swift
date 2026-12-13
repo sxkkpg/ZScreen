@@ -35,6 +35,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         minFrameInterval = 0.95 / Double(max(SharedSettings.mirrorFps, 1))
         lastFrameAt = 0
         if let url = SharedSettings.logURL { try? FileManager.default.removeItem(at: url) }
+        lock.lock(); stopped = false; lock.unlock()
 
         log("mirror started, looking for the ZScreen app")
         tryRelay(attempt: 1)

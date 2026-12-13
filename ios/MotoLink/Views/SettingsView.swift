@@ -75,9 +75,6 @@ struct SettingsView: View {
             } label: {
                 IconLabel(title: model.t(.mirrorPicture), icon: "i-mirror", color: Tone.bike)
             }
-            Toggle(isOn: $model.flipRotation) {
-                IconLabel(title: model.t(.flipRotation), icon: "i-reset", color: Tone.bike)
-            }
             Toggle(isOn: $model.settings.dashWhenMirrorStops) {
                 IconLabel(title: model.t(.mirrorFallback), icon: "i-lock", color: Tone.bike)
             }

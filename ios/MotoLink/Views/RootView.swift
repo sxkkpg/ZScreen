@@ -70,17 +70,7 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea()
-            VStack(spacing: 26) {
-                Image("Logo")
-                    .resizable()
-                    .frame(width: 104, height: 104)
-                    .scaleEffect(shown ? 1 : 0.7)
-                    .opacity(shown ? 1 : 0)
-                Text(AppInfo.name)
-                    .font(.system(size: 28, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown ? 0 : 10)
+            VStack {
                 TimelineView(.animation) { ctx in
                     let p = min(ctx.date.timeIntervalSince(start) / Self.sweep, 1)
                     let eased = 1 - pow(1 - p, 2.2)
@@ -90,11 +80,13 @@ struct SplashView: View {
                             let t = Double(i) / Double(Self.segments - 1)
                             RoundedRectangle(cornerRadius: 2, style: .continuous)
                                 .fill(i < lit ? Self.zone(t) : Color.white.opacity(0.10))
-                                .frame(width: 7, height: 10 + 18 * t)
+                                .frame(width: 9, height: 14 + 34 * t)
                         }
                     }
                 }
-                .frame(height: 30)
+                .frame(height: 50)
+                .opacity(shown ? 1 : 0)
+                .scaleEffect(shown ? 1 : 0.92)
             }
         }
         .onAppear {

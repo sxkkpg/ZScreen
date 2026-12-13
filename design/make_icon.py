@@ -53,22 +53,31 @@ def digits(text, cx, y, w, h, t, gap):
     return "\n    ".join(seven_seg(x + i * (w + gap), y, w, h, t, SEGMENTS[c]) for i, c in enumerate(text))
 
 
-def gauge(cx, cy, r, count, lit):
-    start, end = 210.0, -30.0
+def mix(a, b, k):
+    k = max(0.0, min(1.0, k))
+    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * k):02X}" for x, y in zip(pa, pb))
+
+
+def zone(t):
+    white, yellow, red = "#F4F6FA", "#FFC400", "#FF3B30"
+    if t < 0.45:
+        return white
+    if t < 0.72:
+        return mix(white, yellow, (t - 0.45) / 0.27)
+    return mix(yellow, red, (t - 0.72) / 0.22)
+
+
+def tach(x0, y_base, width, count, lit, h_min, h_max, gap):
+    seg_w = (width - gap * (count - 1)) / count
     out = []
     for i in range(count):
         t = i / (count - 1)
-        a = math.radians(start + (end - start) * t)
-        r0, r1 = r - 64, r
-        x0, y0 = cx + math.cos(a) * r0, cy - math.sin(a) * r0
-        x1, y1 = cx + math.cos(a) * r1, cy - math.sin(a) * r1
-        red = i >= count - 3
-        if i < lit:
-            color = REDLINE if red else "url(#hot)"
-        else:
-            color = REDLINE_OFF if red else TICK_OFF
-        out.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{color}" '
-                   f'stroke-width="34" stroke-linecap="round"/>')
+        h = h_min + (h_max - h_min) * t
+        x = x0 + i * (seg_w + gap)
+        color = zone(t) if i < lit else ("#3A1715" if t > 0.8 else TICK_OFF)
+        out.append(f'<rect x="{x:.1f}" y="{y_base - h:.1f}" width="{seg_w:.1f}" height="{h:.1f}" rx="7" fill="{color}"/>')
     return "\n    ".join(out)
 
 
@@ -84,20 +93,15 @@ def icon(rounded):
       <stop offset="0" stop-color="{SCREEN_TOP}"/>
       <stop offset="1" stop-color="{SCREEN_BOTTOM}"/>
     </linearGradient>
-    <linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="200" y1="0" x2="824" y2="0">
-      <stop offset="0" stop-color="{ACCENT_A}"/>
-      <stop offset="1" stop-color="{ACCENT_B}"/>
-    </linearGradient>
   </defs>
   <rect width="1024" height="1024" rx="{radius}" fill="url(#bg)"/>
-  <rect x="132" y="150" width="760" height="724" rx="96" fill="url(#screen)" stroke="{BEZEL}" stroke-width="10"/>
+  <rect x="122" y="170" width="780" height="684" rx="92" fill="url(#screen)" stroke="{BEZEL}" stroke-width="10"/>
   <g>
-    {gauge(512, 560, 330, 13, 11)}
+    {tach(196, 410, 632, 12, 11, 46, 150, 14)}
   </g>
   <g>
-    {digits("88", 512, 470, 118, 210, 30, 34)}
+    {digits("88", 512, 470, 132, 250, 34, 40)}
   </g>
-  <rect x="432" y="742" width="160" height="16" rx="8" fill="#4A525F"/>
 </svg>
 """
 

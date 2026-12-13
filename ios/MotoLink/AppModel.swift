@@ -101,7 +101,8 @@ final class AppModel: ObservableObject {
         mirrorKbps = SharedSettings.mirrorKbps
         keyInterval = Int(SharedSettings.keyInterval)
         fit = SharedSettings.fit.rawValue
-        flipRotation = SharedSettings.flipRotation
+        SharedSettings.store.set(false, forKey: SharedSettings.Key.flipRotation)
+        flipRotation = false
         bikeHost = SharedSettings.bikeHost ?? ""
         forceSoftware = UserDefaults.standard.bool(forKey: "forceSoftware")
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.0
+- Launch screen is just the tach sweep: no logo, no name.
+- New icon: a rising tach bar across the top (white into yellow, one red bar lit) over a
+  seven-segment 88.
+
+## 1.13.0
+- Mirror fix: when the broadcast gave up on joining the app it closed its connection from its own
+  queue and deadlocked, so the broadcast kept recording but never reached the bike. Closing is now
+  asynchronous. The relay and log sockets bind to 127.0.0.1 directly instead of requiring the loopback
+  interface type.
+- First launch shows only the three permissions, with what each is for.
+- The Mirror flip option is gone (forced off), Log is no longer linked from Help, and the help and
+  permission texts were rewritten.
+- README is now written for riders: features, install, use, troubleshooting, privacy.
+
 ## 1.12.0
 - Default zones: yellow from 80 km/h, red from 100 (the old 100/115 defaults are moved over once).
 - All info (temperature, trip, ride time, average, max, battery, altitude) now sits in one

@@ -42,11 +42,6 @@ struct HelpView: View {
             } footer: {
                 Text(model.t(.helpSubtitle))
             }
-            Section {
-                NavigationLink { LogView() } label: {
-                    IconLabel(title: model.t(.log), icon: "i-log", color: Tone.advanced)
-                }
-            }
         }
         .animation(.easeInOut(duration: 0.25), value: open)
         .navigationTitle(model.t(.helpTitle))

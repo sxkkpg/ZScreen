@@ -78,10 +78,10 @@ struct RelayParser {
     }
 }
 
-private func loopbackParameters() -> NWParameters {
+private func loopbackParameters(bind port: UInt16? = nil) -> NWParameters {
     let p = NWParameters.tcp
-    p.requiredInterfaceType = .loopback
     p.allowLocalEndpointReuse = true
+    if let port { p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!) }
     if let tcp = p.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options { tcp.noDelay = true }
     return p
 }
@@ -108,7 +108,7 @@ public final class MirrorRelayServer {
     }
 
     public func start() throws {
-        let l = try NWListener(using: loopbackParameters(), on: NWEndpoint.Port(rawValue: port)!)
+        let l = try NWListener(using: loopbackParameters(bind: port))
         l.newConnectionHandler = { [weak self] c in self?.q.async { self?.accept(c) } }
         l.stateUpdateHandler = { [weak self] st in
             if case .failed(let e) = st { self?.onLog?("[RELAY] listener failed: \(e)") }
@@ -285,10 +285,10 @@ public final class MirrorRelayClient {
     }
 
     public func close() {
-        q.sync {
-            finished = true
-            conn?.cancel()
-            conn = nil
+        q.async {
+            self.finished = true
+            self.conn?.cancel()
+            self.conn = nil
         }
     }
 
@@ -344,9 +344,9 @@ public final class MirrorLogReceiver {
 
     public func start() {
         let p = NWParameters.udp
-        p.requiredInterfaceType = .loopback
         p.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: p, on: NWEndpoint.Port(rawValue: Self.port)!) else { return }
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Self.port)!)
+        guard let l = try? NWListener(using: p) else { return }
         l.newConnectionHandler = { [weak self] c in
             guard let self, MirrorRelayServer.isLoopback(c.endpoint) else { c.cancel(); return }
             c.start(queue: self.q)
@@ -381,7 +381,6 @@ public final class MirrorLogSender {
         q.async {
             if self.conn == nil {
                 let p = NWParameters.udp
-                p.requiredInterfaceType = .loopback
                 let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: MirrorLogReceiver.port)!, using: p)
                 c.start(queue: self.q)
                 self.conn = c
