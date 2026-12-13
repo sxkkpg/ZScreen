@@ -24,11 +24,11 @@
     <line x1="421.0" y1="310.0" x2="399.1" y2="249.9" stroke="url(#hot)" stroke-width="34" stroke-linecap="round"/>
     <line x1="512.0" y1="294.0" x2="512.0" y2="230.0" stroke="url(#hot)" stroke-width="34" stroke-linecap="round"/>
     <line x1="603.0" y1="310.0" x2="624.9" y2="249.9" stroke="url(#hot)" stroke-width="34" stroke-linecap="round"/>
-    <line x1="683.0" y1="356.2" x2="724.1" y2="307.2" stroke="#1B2029" stroke-width="34" stroke-linecap="round"/>
-    <line x1="742.4" y1="427.0" x2="797.8" y2="395.0" stroke="#1B2029" stroke-width="34" stroke-linecap="round"/>
-    <line x1="774.0" y1="513.8" x2="837.0" y2="502.7" stroke="#1B2029" stroke-width="34" stroke-linecap="round"/>
-    <line x1="774.0" y1="606.2" x2="837.0" y2="617.3" stroke="#1B2029" stroke-width="34" stroke-linecap="round"/>
-    <line x1="742.4" y1="693.0" x2="797.8" y2="725.0" stroke="#1B2029" stroke-width="34" stroke-linecap="round"/>
+    <line x1="683.0" y1="356.2" x2="724.1" y2="307.2" stroke="url(#hot)" stroke-width="34" stroke-linecap="round"/>
+    <line x1="742.4" y1="427.0" x2="797.8" y2="395.0" stroke="url(#hot)" stroke-width="34" stroke-linecap="round"/>
+    <line x1="774.0" y1="513.8" x2="837.0" y2="502.7" stroke="#FF3B30" stroke-width="34" stroke-linecap="round"/>
+    <line x1="774.0" y1="606.2" x2="837.0" y2="617.3" stroke="#3A1715" stroke-width="34" stroke-linecap="round"/>
+    <line x1="742.4" y1="693.0" x2="797.8" y2="725.0" stroke="#3A1715" stroke-width="34" stroke-linecap="round"/>
   </g>
   <g>
     <polygon points="404.0,485.0 420.2,470.0 468.6,470.0 482.4,485.0 466.2,500.0 417.8,500.0" fill="#F4F6FA"/>

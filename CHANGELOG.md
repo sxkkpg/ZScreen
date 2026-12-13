@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+- Seven themes adapted from popular open-source palettes on GitHub: Nord, Dracula, Catppuccin,
+  Tokyo Night, Gruvbox, Rosé Pine, One Dark (backgrounds darkened for night riding).
+- Sport (motorcycle-style LED bar) is the default layout for new installs.
+- QR scanner: the scan frame now sits in the space above the controls, so nothing overlaps on small
+  phones; the tap-to-focus marker lands where you tapped.
+- Mirror: if the dashboard link is open but the dash hasn't asked for a picture size yet, the
+  broadcast waits for it instead of falling back and fighting over the ports.
+- Icon: 88 in the middle of an arc gauge with a redline zone. Settings icons are a little larger
+  and use the same weight everywhere.
+- README rewritten with short section headers.
+
 ## 1.6.0
 - Mirror no longer freezes the bike. With the dashboard connected, the broadcast hands its video to the
   app over a local (loopback) link and the app sends it down the connection that is already open, so

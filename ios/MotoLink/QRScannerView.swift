@@ -229,23 +229,33 @@ struct QRScannerView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let box = min(geo.size.width * 0.72, 300)
+            let topSpace: CGFloat = 64
+            let bottomSpace: CGFloat = geo.size.height < 620 ? 250 : 290
+            let avail = max(geo.size.height - topSpace - bottomSpace, 150)
+            let box = max(150, min(geo.size.width * 0.70, avail * 0.9, 300))
+            let center = CGPoint(x: geo.size.width / 2, y: topSpace + avail / 2)
             ZStack {
                 Color.black.ignoresSafeArea()
                 if camera.status == .running || camera.status == .starting {
                     CameraPreview(camera: camera) { p in showFocus(p) }
+                        .overlay {
+                            if let p = focusPoint {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color.yellow, lineWidth: 2)
+                                    .frame(width: 70, height: 70)
+                                    .position(p)
+                                    .transition(.scale(scale: 1.4).combined(with: .opacity))
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .ignoresSafeArea()
                 }
-                mask(box: box).ignoresSafeArea().allowsHitTesting(false)
-                frame(box: box).allowsHitTesting(false)
-                if let p = focusPoint {
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.yellow, lineWidth: 2)
-                        .frame(width: 70, height: 70)
-                        .position(p)
-                        .transition(.scale(scale: 1.4).combined(with: .opacity))
-                        .allowsHitTesting(false)
-                }
+                HoleMask(hole: CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box))
+                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                    .allowsHitTesting(false)
+                frame(box: box)
+                    .position(center)
+                    .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     topBar
                     Spacer()
@@ -276,16 +286,6 @@ struct QRScannerView: View {
             }
         }
         .statusBarHidden()
-    }
-
-    private func mask(box: CGFloat) -> some View {
-        ZStack {
-            Color.black.opacity(0.55)
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .frame(width: box, height: box)
-                .blendMode(.destinationOut)
-        }
-        .compositingGroup()
     }
 
     private func frame(box: CGFloat) -> some View {
@@ -476,6 +476,16 @@ struct Corners: Shape {
         p.addLine(to: CGPoint(x: r.minX + rad, y: r.maxY))
         p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - rad), control: CGPoint(x: r.minX, y: r.maxY))
         p.addLine(to: CGPoint(x: r.minX, y: r.maxY - len))
+        return p
+    }
+}
+
+struct HoleMask: Shape {
+    var hole: CGRect
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path(rect.insetBy(dx: -800, dy: -800))
+        p.addRoundedRect(in: hole, cornerSize: CGSize(width: 26, height: 26), style: .continuous)
         return p
     }
 }

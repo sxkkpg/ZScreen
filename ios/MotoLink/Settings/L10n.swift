@@ -18,6 +18,7 @@ enum L: String {
     case appearance, appearanceSystem, appearanceDark, appearanceLight, language, languageSystem
     case appColor, dashSection, dashTheme, dashColors, colorBackground, colorText, colorSecondary, colorAccent, colorAlert
     case layoutArc, layoutSport, bgStyle, bgSolid, bgGradient, bgGlow, bgCarbon, bgGrid
+    case communityThemes, communityThemesHint
     case myThemes, myThemesHint, saveTheme, deleteTheme, myThemeName
     case layout, layoutClassic, layoutBig, layoutMinimal, font, fontStandard, fontRounded, fontMono, fontCondensed
     case unit, clock24, fields, fieldClock, fieldHeading, fieldTrip, fieldMax, fieldBattery, fieldSpeedBar, welcomeAnim
@@ -156,6 +157,8 @@ enum L: String {
         .bgGlow: ("แสงเรือง", "Glow"),
         .bgCarbon: ("ลายคาร์บอน", "Carbon"),
         .bgGrid: ("ตาราง", "Grid"),
+        .communityThemes: ("ธีมยอดนิยมจาก GitHub", "Popular themes from GitHub"),
+        .communityThemesHint: ("ดัดแปลงจากชุดสีโอเพนซอร์ส Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine และ One Dark", "Adapted from the open-source palettes Nord, Dracula, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and One Dark."),
         .myThemes: ("ธีมของฉัน", "My themes"),
         .myThemesHint: ("ปรับสีด้านล่างให้ถูกใจแล้วกดบันทึก กดค้างที่ธีมเพื่อลบ", "Tune the colours below, then save. Long-press a theme to delete it."),
         .saveTheme: ("บันทึกสีตอนนี้เป็นธีมของฉัน", "Save current colours as my theme"),

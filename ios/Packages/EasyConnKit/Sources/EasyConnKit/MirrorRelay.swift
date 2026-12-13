@@ -98,6 +98,7 @@ public final class MirrorRelayServer {
     private let q = DispatchQueue(label: "zscreen.relay.server")
     private var listener: NWListener?
     private var client: NWConnection?
+    private var attached = false
     private var parser = RelayParser()
 
     public init(port: UInt16 = MirrorRelayServer.defaultPort, config: @escaping () -> RelayConfig?) {
@@ -128,12 +129,13 @@ public final class MirrorRelayServer {
     }
 
     private func accept(_ c: NWConnection) {
-        guard listener != nil, Self.isLoopback(c.endpoint), let cfg = config() else {
+        guard listener != nil, Self.isLoopback(c.endpoint) else {
             c.cancel()
             return
         }
         if client != nil { drop(notify: false) }
         client = c
+        attached = false
         parser = RelayParser()
         c.stateUpdateHandler = { [weak self, weak c] st in
             switch st {
@@ -145,10 +147,22 @@ public final class MirrorRelayServer {
             }
         }
         c.start(queue: q)
-        c.send(content: RelayWire.pack(.config, cfg.encoded), completion: .contentProcessed { _ in })
-        onLog?("[RELAY] mirror attached \(cfg.width)x\(cfg.height)@\(cfg.fps)")
-        onClientChange?(true)
         receive(c)
+        offerConfig(to: c, tries: 0)
+    }
+
+    private func offerConfig(to c: NWConnection, tries: Int) {
+        guard client === c, !attached else { return }
+        if let cfg = config() {
+            attached = true
+            c.send(content: RelayWire.pack(.config, cfg.encoded), completion: .contentProcessed { _ in })
+            onLog?("[RELAY] mirror attached \(cfg.width)x\(cfg.height)@\(cfg.fps)")
+            onClientChange?(true)
+        } else if tries < 60 {
+            q.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.offerConfig(to: c, tries: tries + 1) }
+        } else {
+            drop(notify: false)
+        }
     }
 
     private func receive(_ c: NWConnection) {
@@ -156,6 +170,7 @@ public final class MirrorRelayServer {
             guard let self, self.client === c else { return }
             if let data {
                 for (kind, payload) in self.parser.feed(data) {
+                    guard self.attached else { continue }
                     switch kind {
                     case .keyFrame: self.onAccessUnit?(payload, true)
                     case .frame: self.onAccessUnit?(payload, false)
@@ -173,8 +188,11 @@ public final class MirrorRelayServer {
 
     private func drop(notify: Bool) {
         guard let c = client else { return }
+        let wasAttached = attached
         client = nil
+        attached = false
         c.cancel()
+        guard wasAttached else { return }
         onLog?("[RELAY] mirror detached")
         if notify { onClientChange?(false) }
     }
@@ -204,9 +222,10 @@ public final class MirrorRelayClient {
     public init() {}
 
     public func connect(port: UInt16 = MirrorRelayServer.defaultPort, timeout: TimeInterval = 1.5,
-                        completion: @escaping (RelayConfig?) -> Void) {
+                        configTimeout: TimeInterval = 30, completion: @escaping (RelayConfig?) -> Void) {
         let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: loopbackParameters())
         var answered = false
+        var ready = false
         let answer: (RelayConfig?) -> Void = { cfg in
             guard !answered else { return }
             answered = true
@@ -215,6 +234,9 @@ public final class MirrorRelayClient {
         }
         c.stateUpdateHandler = { [weak self] st in
             switch st {
+            case .ready:
+                ready = true
+                self?.q.asyncAfter(deadline: .now() + configTimeout) { answer(nil) }
             case .failed, .cancelled:
                 answer(nil)
                 self?.closed()
@@ -227,7 +249,7 @@ public final class MirrorRelayClient {
         conn = c
         c.start(queue: q)
         receive(c) { cfg in answer(cfg) }
-        q.asyncAfter(deadline: .now() + timeout) { answer(nil) }
+        q.asyncAfter(deadline: .now() + timeout) { if !ready { answer(nil) } }
     }
 
     public func send(_ au: Data, key: Bool) {

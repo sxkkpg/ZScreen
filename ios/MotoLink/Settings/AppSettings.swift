@@ -14,7 +14,7 @@ struct AppSettings: Codable, Equatable {
     var appAccentHex = "#F7931E"
 
     var theme = DashTheme.presets[0]
-    var layout: DashLayout = .arc
+    var layout: DashLayout = .sport
     var backgroundStyle: BackgroundStyle = .glow
     var customThemes: [DashTheme] = []
     var fontStyle: FontStyle = .rounded
@@ -111,5 +111,15 @@ struct DashTheme: Codable, Equatable, Identifiable {
         DashTheme(id: "arctic", background: "#04101A", text: "#F4FBFF", secondary: "#8BA3B8", accent: "#7FD4FF", alert: "#FF6A3D"),
         DashTheme(id: "violet", background: "#0B0714", text: "#F6F0FF", secondary: "#9D90B5", accent: "#A66BFF", alert: "#FF4FA3"),
         DashTheme(id: "day", background: "#F3F4F6", text: "#0B0D10", secondary: "#5B6270", accent: "#D9480F", alert: "#D7263D"),
+    ]
+
+    static let community: [DashTheme] = [
+        DashTheme(id: "nord", background: "#242933", text: "#ECEFF4", secondary: "#81A1C1", accent: "#88C0D0", alert: "#BF616A", name: "Nord"),
+        DashTheme(id: "dracula", background: "#21222C", text: "#F8F8F2", secondary: "#6272A4", accent: "#BD93F9", alert: "#FF5555", name: "Dracula"),
+        DashTheme(id: "catppuccin", background: "#181825", text: "#CDD6F4", secondary: "#A6ADC8", accent: "#FAB387", alert: "#F38BA8", name: "Catppuccin"),
+        DashTheme(id: "tokyonight", background: "#16161E", text: "#C0CAF5", secondary: "#9AA5CE", accent: "#7AA2F7", alert: "#F7768E", name: "Tokyo Night"),
+        DashTheme(id: "gruvbox", background: "#1D2021", text: "#EBDBB2", secondary: "#A89984", accent: "#FE8019", alert: "#FB4934", name: "Gruvbox"),
+        DashTheme(id: "rosepine", background: "#191724", text: "#E0DEF4", secondary: "#908CAA", accent: "#EBBCBA", alert: "#EB6F92", name: "Rosé Pine"),
+        DashTheme(id: "onedark", background: "#21252B", text: "#ABB2BF", secondary: "#7F848E", accent: "#61AFEF", alert: "#E06C75", name: "One Dark"),
     ]
 }

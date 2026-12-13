@@ -14,6 +14,8 @@ LIT = "#F4F6FA"
 ACCENT_A = "#FFB020"
 ACCENT_B = "#FF5A2E"
 TICK_OFF = "#1B2029"
+REDLINE = "#FF3B30"
+REDLINE_OFF = "#3A1715"
 
 
 def seven_seg(x, y, w, h, t, lit, skew=0.08):
@@ -60,7 +62,11 @@ def gauge(cx, cy, r, count, lit):
         r0, r1 = r - 64, r
         x0, y0 = cx + math.cos(a) * r0, cy - math.sin(a) * r0
         x1, y1 = cx + math.cos(a) * r1, cy - math.sin(a) * r1
-        color = "url(#hot)" if i < lit else TICK_OFF
+        red = i >= count - 3
+        if i < lit:
+            color = REDLINE if red else "url(#hot)"
+        else:
+            color = REDLINE_OFF if red else TICK_OFF
         out.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{color}" '
                    f'stroke-width="34" stroke-linecap="round"/>')
     return "\n    ".join(out)
@@ -86,7 +92,7 @@ def icon(rounded):
   <rect width="1024" height="1024" rx="{radius}" fill="url(#bg)"/>
   <rect x="132" y="150" width="760" height="724" rx="96" fill="url(#screen)" stroke="{BEZEL}" stroke-width="10"/>
   <g>
-    {gauge(512, 560, 330, 13, 8)}
+    {gauge(512, 560, 330, 13, 11)}
   </g>
   <g>
     {digits("88", 512, 470, 118, 210, 30, 34)}

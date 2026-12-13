@@ -52,6 +52,22 @@ struct DashDesignView: View {
             }
 
             Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(DashTheme.community) { theme in
+                            Button { pick(theme) } label: { swatch(theme) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text(model.t(.communityThemes))
+            } footer: {
+                Text(model.t(.communityThemesHint))
+            }
+
+            Section {
                 if !model.settings.customThemes.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
